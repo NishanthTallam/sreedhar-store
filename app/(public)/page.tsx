@@ -1,18 +1,18 @@
 import { prisma } from "@/lib/prisma";
 import { cached, CACHE_KEYS } from "@/lib/cache";
 import Link from "next/link";
-import Image from "next/image";
 import { ProductCard } from "@/components/product/ProductCard";
 import { BannerCarousel } from "@/components/layout/BannerCarousel";
+import { ShopByCategory } from "@/components/home/ShopByCategory";
+import { getDisplayVariantProps } from "@/lib/product-card";
 
 export default async function HomePage() {
   // Fetch all data in parallel with Redis caching
   const [categories, featuredProducts, banners] = await Promise.all([
     cached(
-      CACHE_KEYS.HOMEPAGE_CATEGORIES,
+      "homepage:categories:all",
       () =>
         prisma.category.findMany({
-          take: 8,
           orderBy: { products: { _count: "desc" } },
           select: {
             id: true,
@@ -24,7 +24,7 @@ export default async function HomePage() {
       120 // 2 minutes
     ),
     cached(
-      CACHE_KEYS.HOMEPAGE_PRODUCTS,
+      "homepage:products:v2",
       () =>
         prisma.product.findMany({
           where: { isActive: true },
@@ -37,6 +37,8 @@ export default async function HomePage() {
             variants: {
               select: {
                 id: true,
+                label: true,
+                unit: true,
                 price: true,
                 mrpPrice: true,
                 stock: true,
@@ -47,7 +49,7 @@ export default async function HomePage() {
               select: { name: true },
             },
           },
-          take: 8,
+          take: 12,
           orderBy: { createdAt: "desc" },
         }),
       120 // 2 minutes
@@ -79,75 +81,43 @@ export default async function HomePage() {
 
   return (
     <>
-      <div className="space-y-16 py-8">
+      <div className="space-y-6 py-4 sm:space-y-8 sm:py-6 overflow-x-hidden">
         {/* Banner Carousel */}
         <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <BannerCarousel banners={formattedBanners} />
         </section>
 
         {/* Categories */}
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="text-2xl font-bold text-neutral-900">Shop by Category</h2>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-4">
-            {categories.map((category) => (
-              <Link prefetch={false} key={category.id} href={`/category/${category.slug}`} className="group flex flex-col items-center gap-3">
-                <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-full bg-brand-50 border border-brand-100 transition-transform group-hover:scale-105 shadow-sm">
-                  {category.imageUrl ? (
-                    <Image
-                      src={category.imageUrl}
-                      alt={category.name}
-                      fill
-                      className="object-cover"
-                      sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, 12.5vw"
-                    />
-                  ) : (
-                    <span className="text-2xl">📦</span>
-                  )}
-                </div>
-                <span className="text-sm font-medium text-neutral-900 text-center">{category.name}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
+        <ShopByCategory categories={categories} />
 
         {/* Featured Products */}
-        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-16 md:pb-0">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="text-2xl font-bold text-neutral-900">Featured Products</h2>
-            <Link prefetch={false} href="/products" className="text-sm font-medium text-brand-600 hover:underline">
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-3 flex items-center justify-between gap-2 sm:mb-4">
+            <h2 className="text-lg font-bold tracking-tight text-neutral-900 sm:text-xl md:text-2xl">
+              Featured Products
+            </h2>
+            <Link prefetch={false} href="/products" className="shrink-0 text-xs font-semibold text-brand-600 transition-colors hover:text-brand-700 hover:underline sm:text-sm">
               View All
             </Link>
           </div>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+          <div className="grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 sm:gap-3.5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {featuredProducts.map((product) => {
-              // Find the variant with the lowest selling price
-              const cheapestVariant = product.variants.length > 0
-                ? product.variants.reduce((min, v) =>
-                    Number(v.price) < Number(min.price) ? v : min
-                  , product.variants[0])
-                : null;
-              const lowestPrice = cheapestVariant ? Number(cheapestVariant.price) : 0;
-              const mrp = cheapestVariant?.mrpPrice ? Number(cheapestVariant.mrpPrice) : undefined;
-              const hasStock = product.variants.some((v) => v.stock > 0);
-              const isLowStock = product.variants.some((v) => v.stock > 0 && v.stock <= v.lowStockAt);
-              
+              const displayProps = getDisplayVariantProps(
+                product.variants,
+                product.avgRating
+              );
+
               return (
-                <ProductCard 
-                  key={product.id} 
+                <ProductCard
+                  key={product.id}
                   id={product.id}
                   name={product.name}
                   slug={product.slug}
                   brandName={product.brand?.name}
                   imageUrl={product.images[0] || ""}
-                  startingPrice={lowestPrice}
-                  mrp={mrp}
-                  avgRating={product.avgRating ? Number(product.avgRating) : undefined}
-                  stockStatus={!hasStock ? "out-of-stock" : isLowStock ? "low-stock" : "in-stock"}
-                  variantId={product.variants?.[0]?.id}
+                  {...displayProps}
                 />
-              )
+              );
             })}
           </div>
         </section>

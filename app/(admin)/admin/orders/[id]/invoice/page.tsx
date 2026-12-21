@@ -99,14 +99,26 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
 
         {/* Bill To */}
         <div className="mb-8">
-          <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Bill To:</h3>
-          <div className="text-gray-900 font-medium">{order.address.fullName}</div>
-          <div className="text-gray-500 text-sm mt-1">
-            <p>{order.address.houseNo}, {order.address.street}</p>
-            <p>{order.address.city}, {order.address.state} {order.address.pincode}</p>
-            <p className="mt-1">Phone: {order.address.mobile}</p>
-            <p>Email: {order.user.email}</p>
-          </div>
+          <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">
+            {order.fulfillmentType === "PICKUP" ? "Store Pickup:" : "Bill To:"}
+          </h3>
+          {order.address ? (
+            <>
+              <div className="text-gray-900 font-medium">{order.address.fullName}</div>
+              <div className="text-gray-500 text-sm mt-1">
+                <p>{order.address.houseNo}, {order.address.street}</p>
+                <p>{order.address.city}, {order.address.state} {order.address.pincode}</p>
+                <p className="mt-1">Phone: {order.address.mobile}</p>
+                <p>Email: {order.user.email}</p>
+              </div>
+            </>
+          ) : (
+            <div className="text-gray-500 text-sm mt-1">
+              <div className="text-gray-900 font-medium">{order.user.name}</div>
+              <p>Email: {order.user.email}</p>
+              <p>Collection at {storeName}</p>
+            </div>
+          )}
         </div>
 
         {/* Items Table */}

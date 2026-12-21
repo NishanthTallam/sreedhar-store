@@ -32,6 +32,8 @@ import { QueryProvider } from "@/components/providers/QueryProvider";
 import { CartProvider } from "@/components/providers/CartProvider";
 import { NotificationProvider } from "@/components/providers/NotificationProvider";
 import { WishlistProvider } from "@/components/providers/WishlistProvider";
+import { LocationProvider } from "@/components/providers/LocationProvider";
+import { LocationModal } from "@/components/location/LocationModal";
 
 export default function RootLayout({
   children,
@@ -45,9 +47,12 @@ export default function RootLayout({
           <NotificationProvider>
             <WishlistProvider>
               <CartProvider>
-                {children}
-                <BottomTabBar />
-                <Toaster />
+                <LocationProvider>
+                  {children}
+                  <BottomTabBar />
+                  <LocationModal />
+                  <Toaster />
+                </LocationProvider>
               </CartProvider>
             </WishlistProvider>
           </NotificationProvider>

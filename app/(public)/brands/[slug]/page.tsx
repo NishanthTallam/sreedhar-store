@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { ProductCard } from "@/components/product/ProductCard";
+import { getDisplayVariantProps } from "@/lib/product-card";
 import { notFound } from "next/navigation";
 
 export default async function BrandPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -19,33 +20,41 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
   });
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-8 flex items-center gap-4">
+    <div className="mx-auto max-w-7xl overflow-x-hidden px-3 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <div className="mb-5 flex items-center gap-4 sm:mb-6">
         {brand.logoUrl && (
           <div className="flex h-16 w-16 items-center justify-center rounded-xl border border-neutral-200 bg-white p-2 shadow-sm">
             <img src={brand.logoUrl} alt={brand.name} className="h-full w-full object-contain" />
           </div>
         )}
         <div>
-          <h1 className="text-3xl font-bold text-neutral-900">{brand.name}</h1>
-          <p className="mt-1 text-neutral-500">{products.length} products found</p>
+          <h1 className="text-2xl font-bold text-neutral-900 sm:text-3xl">{brand.name}</h1>
+          <p className="mt-1 text-sm text-neutral-500">
+            {products.length} {products.length === 1 ? "product" : "products"} found
+          </p>
         </div>
       </div>
 
       {products.length > 0 ? (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {products.map((product) => (
-            <ProductCard 
-              key={product.id} 
-              id={product.id} 
-              name={product.name} 
-              slug={product.slug} 
-              brandName={product.brand?.name} 
-              imageUrl={product.images[0] || ""} 
-              startingPrice={Number(product.variants?.[0]?.price) || 0} 
-              stockStatus={product.variants?.[0]?.stock > 0 ? "in-stock" : "out-of-stock"} 
-            />
-          ))}
+        <div className="grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 sm:gap-3.5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          {products.map((product) => {
+            const displayProps = getDisplayVariantProps(
+              product.variants,
+              product.avgRating
+            );
+
+            return (
+              <ProductCard
+                key={product.id}
+                id={product.id}
+                name={product.name}
+                slug={product.slug}
+                brandName={product.brand?.name}
+                imageUrl={product.images[0] || ""}
+                {...displayProps}
+              />
+            );
+          })}
         </div>
       ) : (
         <div className="flex min-h-[40vh] flex-col items-center justify-center rounded-2xl border border-dashed border-neutral-200 bg-neutral-50">

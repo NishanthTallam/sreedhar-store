@@ -4,16 +4,34 @@ import { useState } from "react";
 import { deleteAddress, addAddress, updateAddress } from "./actions";
 import { MapPin, Plus, Star, Trash2, Edit2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import dynamic from "next/dynamic";
+
+const AddressMapPicker = dynamic(
+  () => import("@/components/maps/AddressMapPicker").then((m) => m.AddressMapPicker),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-56 w-full items-center justify-center rounded-lg bg-neutral-100 text-neutral-400 animate-pulse">
+        Loading map...
+      </div>
+    ),
+  }
+);
 
 export function AddressClientList({ addresses }: { addresses: any[] }) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingAddress, setEditingAddress] = useState<any | null>(null);
   const [loadingId, setLoadingId] = useState<string | null>(null);
 
-  // Form State for Pincode Auto-fill
+  // Form State for Pincode Auto-fill & Map coordinates
   const [pincode, setPincode] = useState("");
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
+  const [street, setStreet] = useState("");
+  const [latitude, setLatitude] = useState<string>("");
+  const [longitude, setLongitude] = useState<string>("");
+  const [formattedAddress, setFormattedAddress] = useState<string>("");
+  const [showMap, setShowMap] = useState(false);
 
   const handlePincodeChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -40,6 +58,11 @@ export function AddressClientList({ addresses }: { addresses: any[] }) {
     setPincode("");
     setCity("");
     setState("");
+    setStreet("");
+    setLatitude("");
+    setLongitude("");
+    setFormattedAddress("");
+    setShowMap(false);
   };
 
   const handleEditClick = (address: any) => {
@@ -47,6 +70,11 @@ export function AddressClientList({ addresses }: { addresses: any[] }) {
     setPincode(address.pincode);
     setCity(address.city);
     setState(address.state);
+    setStreet(address.street || "");
+    setLatitude(address.latitude !== null && address.latitude !== undefined ? String(address.latitude) : "");
+    setLongitude(address.longitude !== null && address.longitude !== undefined ? String(address.longitude) : "");
+    setFormattedAddress(address.formattedAddress || "");
+    setShowMap(false);
     setShowAddForm(true);
   };
 
@@ -103,11 +131,48 @@ export function AddressClientList({ addresses }: { addresses: any[] }) {
             <button type="button" onClick={resetForm} className="text-sm text-neutral-500 hover:text-neutral-700">Cancel</button>
           </div>
           <form onSubmit={handleAddSubmit} className="space-y-4">
+            <input type="hidden" name="latitude" value={latitude} />
+            <input type="hidden" name="longitude" value={longitude} />
+            <input type="hidden" name="formattedAddress" value={formattedAddress} />
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs">
+              <span className="text-neutral-600">
+                {latitude && longitude
+                  ? `Map pin saved (${Number(latitude).toFixed(4)}, ${Number(longitude).toFixed(4)})`
+                  : "Optional: pin your exact doorstep on the map for accurate delivery distance"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowMap((v) => !v)}
+                className="font-semibold text-brand-600 hover:underline"
+              >
+                {showMap ? "Hide Map" : latitude ? "Change Pin" : "Pin on Map"}
+              </button>
+            </div>
+            {showMap && (
+              <AddressMapPicker
+                confirmLabel="Use This Location"
+                initialPosition={
+                  latitude && longitude
+                    ? { lat: Number(latitude), lng: Number(longitude) }
+                    : undefined
+                }
+                onAddressSelect={(picked) => {
+                  setLatitude(String(picked.latitude));
+                  setLongitude(String(picked.longitude));
+                  setFormattedAddress(picked.formattedAddress);
+                  if (picked.street) setStreet(picked.street);
+                  if (picked.city) setCity(picked.city);
+                  if (picked.state) setState(picked.state);
+                  if (picked.pincode) setPincode(picked.pincode);
+                  setShowMap(false);
+                }}
+              />
+            )}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <input required name="fullName" defaultValue={editingAddress?.fullName} placeholder="Full Name" className="block w-full rounded-md border border-neutral-300 py-2 px-3 text-sm focus:border-brand-500 focus:ring-1 focus:ring-brand-500" />
               <input required name="mobile" defaultValue={editingAddress?.mobile} placeholder="Mobile Number" className="block w-full rounded-md border border-neutral-300 py-2 px-3 text-sm focus:border-brand-500 focus:ring-1 focus:ring-brand-500" />
               <input required name="houseNo" defaultValue={editingAddress?.houseNo} placeholder="House/Flat No." className="block w-full rounded-md border border-neutral-300 py-2 px-3 text-sm focus:border-brand-500 focus:ring-1 focus:ring-brand-500" />
-              <input required name="street" defaultValue={editingAddress?.street} placeholder="Street/Area" className="block w-full rounded-md border border-neutral-300 py-2 px-3 text-sm focus:border-brand-500 focus:ring-1 focus:ring-brand-500" />
+              <input required name="street" value={street} onChange={(e) => setStreet(e.target.value)} placeholder="Street/Area" className="block w-full rounded-md border border-neutral-300 py-2 px-3 text-sm focus:border-brand-500 focus:ring-1 focus:ring-brand-500" />
               <input name="landmark" defaultValue={editingAddress?.landmark} placeholder="Landmark (Optional)" className="block w-full rounded-md border border-neutral-300 py-2 px-3 text-sm focus:border-brand-500 focus:ring-1 focus:ring-brand-500" />
               <input required name="pincode" value={pincode} onChange={handlePincodeChange} placeholder="Pincode" className="block w-full rounded-md border border-neutral-300 py-2 px-3 text-sm focus:border-brand-500 focus:ring-1 focus:ring-brand-500" maxLength={6} />
               <input required name="city" value={city} onChange={(e) => setCity(e.target.value)} placeholder="City" className="block w-full rounded-md border border-neutral-300 py-2 px-3 text-sm focus:border-brand-500 focus:ring-1 focus:ring-brand-500" />

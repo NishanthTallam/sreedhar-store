@@ -6,6 +6,8 @@ import { CategoryNav } from "@/components/layout/CategoryNav";
 import { prisma } from "@/lib/prisma";
 import { cached, CACHE_KEYS } from "@/lib/cache";
 
+export const dynamic = "force-dynamic";
+
 export default async function PublicLayout({
   children,
 }: {

@@ -4,7 +4,8 @@ import * as React from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Search, MapPin, Heart, Bell, User, Menu, LogOut, Package, ShoppingCart, X, Home, Grid, MessageCircle, Key, ChevronRight } from "lucide-react"
+import { Search, Heart, Bell, User, Menu, LogOut, Package, ShoppingCart, X, Home, Grid, MessageCircle, Key, ChevronRight } from "lucide-react"
+import { HeaderLocationButton } from "@/components/location/HeaderLocationButton"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { Badge } from "@/components/ui/Badge"
@@ -24,7 +25,6 @@ export function Header() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const [locationName, setLocationName] = React.useState("Select Location");
   const [searchQuery, setSearchQuery] = React.useState(searchParams?.get("q") || "");
   const [suggestions, setSuggestions] = React.useState<any[]>([]);
   const [showSuggestions, setShowSuggestions] = React.useState(false);
@@ -36,37 +36,6 @@ export function Header() {
 
   React.useEffect(() => {
     setIsMounted(true);
-  }, []);
-
-  React.useEffect(() => {
-    // Attempt to fetch location on mount
-    if (typeof navigator !== "undefined" && "geolocation" in navigator) {
-      // Only fetch if we haven't successfully fetched before in this session to avoid spamming the user/API
-      if (!sessionStorage.getItem("user_location")) {
-        navigator.geolocation.getCurrentPosition(
-          async (position) => {
-            try {
-              const { latitude, longitude } = position.coords;
-              const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`);
-              const data = await res.json();
-              if (data && data.address) {
-                const city = data.address.city || data.address.town || data.address.village || data.address.county || "Unknown Location";
-                setLocationName(city);
-                sessionStorage.setItem("user_location", city);
-              }
-            } catch (err) {
-              console.error("Failed to reverse geocode", err);
-            }
-          },
-          (err) => {
-            // Silently handle and prevent repeated prompts if denied
-            sessionStorage.setItem("user_location", "Select Location");
-          }
-        );
-      } else {
-        setLocationName(sessionStorage.getItem("user_location") || "Select Location");
-      }
-    }
   }, []);
 
   React.useEffect(() => {
@@ -258,17 +227,11 @@ export function Header() {
         </div>
 
         {/* Desktop: Logo & Location */}
-        <div className="hidden md:flex items-center gap-8">
-          <Link prefetch={false} href="/" className="flex items-center gap-2">
+        <div className="hidden md:flex items-center gap-6">
+          <Link prefetch={false} href="/" className="flex items-center gap-2 shrink-0">
             <span className="text-2xl font-bold text-brand-700">Sreedhar Store</span>
           </Link>
-          <button className="flex items-center gap-2 text-sm text-neutral-600 hover:text-brand-600 transition-colors">
-            <MapPin className="h-4 w-4" />
-            <div className="flex flex-col items-start">
-              <span className="text-xs text-neutral-500">Delivering to</span>
-              <span className="font-medium text-neutral-900 line-clamp-1 max-w-[120px]">{locationName}</span>
-            </div>
-          </button>
+          <HeaderLocationButton variant="desktop" />
         </div>
 
         {/* Search Bar */}
@@ -412,6 +375,7 @@ export function Header() {
           </div>
         </div>
       </div>
+      <HeaderLocationButton variant="mobile" />
     </header>
 
     {/* Mobile search overlay */}

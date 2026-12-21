@@ -8,7 +8,7 @@ import {
   LayoutDashboard, ShoppingCart, Package, Grid2x2, Users, 
   TicketPercent, Boxes, BarChart3, LineChart, Star, Bell, 
   MessageSquare, Settings, ShieldCheck, CreditCard, 
-  Store, Truck
+  Store, Truck, MapPin
 } from "lucide-react";
 
 interface AdminSidebarProps {
@@ -68,6 +68,7 @@ const navSections = [
   {
     label: "System",
     items: [
+      { label: "Delivery Management", href: "/admin/delivery", icon: MapPin },
       { label: "Settings", href: "/admin/settings", icon: Settings },
       { label: "Security", href: "/admin/security", icon: ShieldCheck },
     ],

@@ -17,7 +17,7 @@ interface CategoryNavProps {
 export function CategoryNav({ categories }: CategoryNavProps) {
   const pathname = usePathname()
 
-  if (!categories || categories.length === 0) return null
+  if (!categories || categories.length === 0 || pathname === "/") return null
 
   return (
     <div className="sticky top-16 z-30 w-full border-b border-neutral-200 bg-white shadow-sm md:top-[65px]">

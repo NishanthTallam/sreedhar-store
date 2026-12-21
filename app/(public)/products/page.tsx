@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { ProductCard } from "@/components/product/ProductCard";
+import { getDisplayVariantProps } from "@/lib/product-card";
 import Link from "next/link";
 
 export default async function ProductsPage({
@@ -44,7 +45,10 @@ export default async function ProductsPage({
         variants: {
           select: {
             id: true,
+            label: true,
+            unit: true,
             price: true,
+            mrpPrice: true,
             stock: true,
             lowStockAt: true,
           },
@@ -61,17 +65,19 @@ export default async function ProductsPage({
   ]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-neutral-900">All Products</h1>
-        {q && (
-          <p className="mt-2 text-neutral-500">Search results for "{q}"</p>
-        )}
+    <div className="mx-auto max-w-7xl overflow-x-hidden px-3 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <div className="mb-5 sm:mb-6">
+        <h1 className="text-2xl font-bold text-neutral-900 sm:text-3xl">
+          {q ? `Search Results for "${q}"` : "All Products"}
+        </h1>
+        <p className="mt-1 text-sm text-neutral-500">
+          {products.length} {products.length === 1 ? "product" : "products"} found
+        </p>
       </div>
 
-      <div className="flex flex-col md:flex-row gap-8">
+      <div className="flex flex-col gap-6 md:flex-row">
         {/* Filters Sidebar */}
-        <div className="w-full md:w-64 flex-shrink-0 space-y-6">
+        <div className="w-full shrink-0 space-y-6 md:w-60">
           <form action="/products" method="GET" className="space-y-6 rounded-xl border border-neutral-200 bg-white p-5 shadow-sm">
             {q && <input type="hidden" name="q" value={q} />}
             
@@ -122,22 +128,27 @@ export default async function ProductsPage({
         </div>
 
         {/* Product Grid */}
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           {products.length > 0 ? (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              {products.map((product) => (
-                <ProductCard 
-                  key={product.id} 
-                  id={product.id} 
-                  name={product.name} 
-                  slug={product.slug} 
-                  brandName={product.brand?.name} 
-                  imageUrl={product.images[0] || ""} 
-                  startingPrice={Number(product.variants?.[0]?.price) || 0} 
-                  stockStatus={product.variants?.[0]?.stock > 0 ? "in-stock" : "out-of-stock"} 
-                  variantId={product.variants?.[0]?.id}
-                />
-              ))}
+            <div className="grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 sm:gap-3.5 lg:grid-cols-4 xl:grid-cols-5">
+              {products.map((product) => {
+                const displayProps = getDisplayVariantProps(
+                  product.variants,
+                  product.avgRating
+                );
+
+                return (
+                  <ProductCard
+                    key={product.id}
+                    id={product.id}
+                    name={product.name}
+                    slug={product.slug}
+                    brandName={product.brand?.name}
+                    imageUrl={product.images[0] || ""}
+                    {...displayProps}
+                  />
+                );
+              })}
             </div>
           ) : (
             <div className="flex min-h-[40vh] flex-col items-center justify-center rounded-2xl border border-dashed border-neutral-200 bg-neutral-50">

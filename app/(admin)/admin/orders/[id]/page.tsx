@@ -5,6 +5,8 @@ import Link from "next/link";
 import { format } from "date-fns";
 import { OrderStatus } from "@prisma/client";
 import { OrderRealtimeListener } from "@/components/realtime/OrderRealtimeListener";
+import { buildGoogleMapsNavigationUrl } from "@/lib/delivery";
+import { getStoreDeliveryConfig } from "@/lib/maps";
 
 export const metadata = {
   title: "Order Details | Admin",
@@ -52,10 +54,27 @@ export default async function AdminOrderDetailsPage(props: { params: Promise<{ i
   }
 
   // Admin assigning a delivery boy:
-  const deliveryBoys = isAdmin ? await prisma.user.findMany({
-    where: { role: "DELIVERY_BOY" },
-    select: { id: true, name: true }
-  }) : [];
+  const [deliveryBoys, storeConfig] = await Promise.all([
+    isAdmin
+      ? prisma.user.findMany({
+          where: { role: "DELIVERY_BOY" },
+          select: { id: true, name: true },
+        })
+      : Promise.resolve([]),
+    getStoreDeliveryConfig(),
+  ]);
+
+  const destLat = order.deliveryLatitude ?? order.address?.latitude ?? null;
+  const destLng = order.deliveryLongitude ?? order.address?.longitude ?? null;
+  const navUrl =
+    destLat !== null && destLng !== null
+      ? buildGoogleMapsNavigationUrl(
+          destLat,
+          destLng,
+          storeConfig.storeLatitude,
+          storeConfig.storeLongitude
+        )
+      : null;
 
   const getStatusBadgeColor = (status: OrderStatus) => {
     switch (status) {
@@ -279,14 +298,66 @@ export default async function AdminOrderDetailsPage(props: { params: Promise<{ i
                 <p className="text-sm text-gray-600">{order.user.email}</p>
               </div>
               <div>
-                <h3 className="text-sm font-medium text-gray-900">Delivery Address</h3>
-                <address className="not-italic text-sm text-gray-600 mt-1">
-                  <span className="block font-semibold text-gray-900">{order.address.fullName}</span>
-                  <span className="block mt-1">{order.address.houseNo}, {order.address.street}</span>
-                  {order.address.landmark && <span className="block">{order.address.landmark}</span>}
-                  <span className="block">{order.address.city}, {order.address.state} {order.address.pincode}</span>
-                  <span className="block mt-2">Phone: {order.address.mobile}</span>
-                </address>
+                <h3 className="text-sm font-medium text-gray-900 flex items-center gap-2">
+                  <span>
+                    {order.fulfillmentType === "PICKUP" ? "Store Pickup" : "Delivery Address"}
+                  </span>
+                  <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${order.fulfillmentType === "PICKUP" ? "bg-amber-100 text-amber-800" : "bg-brand-100 text-brand-800"}`}>
+                    {order.fulfillmentType === "PICKUP" ? "Pickup" : "Home Delivery"}
+                  </span>
+                </h3>
+                {order.fulfillmentType === "PICKUP" ? (
+                  <p className="mt-2 text-sm text-gray-600">
+                    Customer will collect this order from <strong>{storeConfig.storeName}</strong> ({storeConfig.storeAddress}).
+                  </p>
+                ) : order.address ? (
+                  <address className="not-italic text-sm text-gray-600 mt-1">
+                    <span className="block font-semibold text-gray-900">{order.address.fullName}</span>
+                    <span className="block mt-1">{order.address.houseNo}, {order.address.street}</span>
+                    {order.address.landmark && <span className="block">{order.address.landmark}</span>}
+                    <span className="block">{order.address.city}, {order.address.state} {order.address.pincode}</span>
+                    <span className="block mt-2">Phone: {order.address.mobile}</span>
+                  </address>
+                ) : (
+                  <p className="mt-1 text-sm text-gray-500">No address recorded.</p>
+                )}
+
+                {order.fulfillmentType === "DELIVERY" && (
+                  <div className="mt-4 space-y-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700">
+                    {order.deliveryDistanceKm !== null && (
+                      <p>
+                        <span className="font-semibold">Verified Distance:</span>{" "}
+                        {Number(order.deliveryDistanceKm).toFixed(2)} km
+                        {order.deliveryDurationMin ? ` (~${order.deliveryDurationMin} min drive)` : ""}
+                      </p>
+                    )}
+                    {order.deliveryRouteSource && (
+                      <p>
+                        <span className="font-semibold">Route Source:</span>{" "}
+                        {order.deliveryRouteSource === "GOOGLE_ROUTES"
+                          ? "Google Routes API"
+                          : order.deliveryRouteSource === "HAVERSINE_ESTIMATE"
+                            ? "Estimated Road Distance"
+                            : order.deliveryRouteSource}
+                      </p>
+                    )}
+                    {destLat !== null && destLng !== null && (
+                      <p className="text-gray-500">
+                        Coordinates: {destLat.toFixed(5)}, {destLng.toFixed(5)}
+                      </p>
+                    )}
+                    {navUrl && (
+                      <a
+                        href={navUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700"
+                      >
+                        Open in Google Maps Navigation &rarr;
+                      </a>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>

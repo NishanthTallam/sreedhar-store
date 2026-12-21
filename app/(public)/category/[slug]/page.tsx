@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { ProductCard } from "@/components/product/ProductCard";
+import { getDisplayVariantProps } from "@/lib/product-card";
 import { notFound } from "next/navigation";
 
 export default async function CategoryPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -24,7 +25,10 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
       variants: {
         select: {
           id: true,
+          label: true,
+          unit: true,
           price: true,
+          mrpPrice: true,
           stock: true,
           lowStockAt: true,
         },
@@ -37,33 +41,31 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
   });
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-neutral-900">{category.name}</h1>
-        <p className="mt-2 text-neutral-500">{products.length} products found</p>
+    <div className="mx-auto max-w-7xl overflow-x-hidden px-3 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <div className="mb-5 sm:mb-6">
+        <h1 className="text-2xl font-bold text-neutral-900 sm:text-3xl">{category.name.trim()}</h1>
+        <p className="mt-1 text-sm text-neutral-500">
+          {products.length} {products.length === 1 ? "product" : "products"} found
+        </p>
       </div>
 
       {products.length > 0 ? (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+        <div className="grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 sm:gap-3.5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {products.map((product) => {
-            const lowestPrice = product.variants.length > 0
-              ? Math.min(...product.variants.map((v) => Number(v.price)))
-              : 0;
-            const hasStock = product.variants.some((v) => v.stock > 0);
-            const isLowStock = product.variants.some((v) => v.stock > 0 && v.stock <= v.lowStockAt);
+            const displayProps = getDisplayVariantProps(
+              product.variants,
+              product.avgRating
+            );
 
             return (
-              <ProductCard 
-                key={product.id} 
-                id={product.id} 
-                name={product.name} 
-                slug={product.slug} 
-                brandName={product.brand?.name} 
-                imageUrl={product.images[0] || ""} 
-                startingPrice={lowestPrice} 
-                avgRating={product.avgRating ? Number(product.avgRating) : undefined}
-                stockStatus={!hasStock ? "out-of-stock" : isLowStock ? "low-stock" : "in-stock"} 
-                variantId={product.variants?.[0]?.id}
+              <ProductCard
+                key={product.id}
+                id={product.id}
+                name={product.name}
+                slug={product.slug}
+                brandName={product.brand?.name}
+                imageUrl={product.images[0] || ""}
+                {...displayProps}
               />
             );
           })}

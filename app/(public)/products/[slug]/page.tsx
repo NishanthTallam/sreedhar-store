@@ -6,6 +6,8 @@ import Link from "next/link";
 // and Add to Cart logic, since this page is a Server Component.
 import ProductDetailClient from "./ProductDetailClient";
 import { ProductRealtimeListener } from "@/components/realtime/ProductRealtimeListener";
+import { ProductCard } from "@/components/product/ProductCard";
+import { getDisplayVariantProps } from "@/lib/product-card";
 
 export default async function ProductDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = await params;
@@ -45,6 +47,37 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
     notFound();
   }
 
+  const recommendedProducts = await prisma.product.findMany({
+    where: {
+      categoryId: product.category.id,
+      isActive: true,
+      id: { not: product.id },
+    },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      images: true,
+      avgRating: true,
+      variants: {
+        select: {
+          id: true,
+          label: true,
+          unit: true,
+          price: true,
+          mrpPrice: true,
+          stock: true,
+          lowStockAt: true,
+        },
+      },
+      brand: {
+        select: { name: true },
+      },
+    },
+    take: 6,
+    orderBy: { createdAt: "desc" },
+  });
+
   // Convert Decimal fields to numbers for the Client Component
   const formattedProduct = {
     ...product,
@@ -75,12 +108,50 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
       <ProductDetailClient product={formattedProduct as any} />
       
       {/* Description / details */}
-      <div className="mt-16 border-t border-neutral-200 pt-8">
-        <h2 className="text-xl font-bold text-neutral-900 mb-4">Product Details</h2>
+      <div className="mt-12 border-t border-neutral-200 pt-8 sm:mt-16">
+        <h2 className="mb-4 text-xl font-bold text-neutral-900">Product Details</h2>
         <div className="prose prose-neutral max-w-none">
           <p>{product.description || "No description available."}</p>
         </div>
       </div>
+
+      {/* Recommended Products */}
+      {recommendedProducts.length > 0 && (
+        <section className="mt-10 border-t border-neutral-200 pt-8 sm:mt-12">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="text-lg font-bold tracking-tight text-neutral-900 sm:text-xl md:text-2xl">
+              Recommended Products
+            </h2>
+            <Link
+              prefetch={false}
+              href={`/category/${product.category.slug}`}
+              className="shrink-0 text-xs font-semibold text-brand-600 transition-colors hover:text-brand-700 hover:underline sm:text-sm"
+            >
+              View All
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 sm:gap-3.5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+            {recommendedProducts.map((item) => {
+              const displayProps = getDisplayVariantProps(
+                item.variants,
+                item.avgRating
+              );
+
+              return (
+                <ProductCard
+                  key={item.id}
+                  id={item.id}
+                  name={item.name}
+                  slug={item.slug}
+                  brandName={item.brand?.name}
+                  imageUrl={item.images[0] || ""}
+                  {...displayProps}
+                />
+              );
+            })}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

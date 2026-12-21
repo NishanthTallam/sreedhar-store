@@ -101,12 +101,17 @@ export async function GET(
               <p>${order.user.email}</p>
             </div>
             <div class="billing-box">
-              <h3>Shipped To</h3>
-              <p><strong>${order.address.fullName}</strong></p>
-              <p>${order.address.houseNo}, ${order.address.street}</p>
-              ${order.address.landmark ? `<p>${order.address.landmark}</p>` : ''}
-              <p>${order.address.city}, ${order.address.state} ${order.address.pincode}</p>
-              <p>Phone: ${order.address.mobile}</p>
+              <h3>${order.fulfillmentType === "PICKUP" ? "Store Pickup" : "Shipped To"}</h3>
+              ${order.address ? `
+                <p><strong>${order.address.fullName}</strong></p>
+                <p>${order.address.houseNo}, ${order.address.street}</p>
+                ${order.address.landmark ? `<p>${order.address.landmark}</p>` : ''}
+                <p>${order.address.city}, ${order.address.state} ${order.address.pincode}</p>
+                <p>Phone: ${order.address.mobile}</p>
+              ` : `
+                <p><strong>${order.user.name}</strong></p>
+                <p>Store Pickup at ${storeAddress}</p>
+              `}
             </div>
           </div>
 

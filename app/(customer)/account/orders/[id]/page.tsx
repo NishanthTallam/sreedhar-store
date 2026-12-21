@@ -204,14 +204,30 @@ export default async function OrderDetailsPage(props: { params: Promise<{ id: st
       {/* Order Summary & Address */}
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <div className="rounded-lg border border-gray-200 bg-white p-6">
-          <h2 className="text-lg font-medium text-gray-900 mb-4">Delivery Address</h2>
-          <address className="not-italic text-sm text-gray-600">
-            <span className="block font-semibold text-gray-900">{order.address.fullName}</span>
-            <span className="block mt-1">{order.address.houseNo}, {order.address.street}</span>
-            {order.address.landmark && <span className="block">{order.address.landmark}</span>}
-            <span className="block">{order.address.city}, {order.address.state} {order.address.pincode}</span>
-            <span className="block mt-2">Mobile: {order.address.mobile}</span>
-          </address>
+          <h2 className="text-lg font-medium text-gray-900 mb-4">
+            {order.fulfillmentType === "PICKUP" ? "Store Pickup" : "Delivery Address"}
+          </h2>
+          {order.fulfillmentType === "PICKUP" ? (
+            <p className="text-sm text-gray-600">
+              You chose <strong>Store Pickup</strong>. Please collect your order at our store counter.
+            </p>
+          ) : order.address ? (
+            <address className="not-italic text-sm text-gray-600">
+              <span className="block font-semibold text-gray-900">{order.address.fullName}</span>
+              <span className="block mt-1">{order.address.houseNo}, {order.address.street}</span>
+              {order.address.landmark && <span className="block">{order.address.landmark}</span>}
+              <span className="block">{order.address.city}, {order.address.state} {order.address.pincode}</span>
+              <span className="block mt-2">Mobile: {order.address.mobile}</span>
+              {order.deliveryDistanceKm !== null && (
+                <span className="block mt-2 text-xs text-gray-500">
+                  Verified road distance: {Number(order.deliveryDistanceKm).toFixed(1)} km
+                  {order.deliveryDurationMin ? ` (~${order.deliveryDurationMin} min)` : ""}
+                </span>
+              )}
+            </address>
+          ) : (
+            <p className="text-sm text-gray-500">No address attached.</p>
+          )}
         </div>
 
         <div className="rounded-lg border border-gray-200 bg-white p-6">

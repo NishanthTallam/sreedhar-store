@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/rbac";
 import { writeAuditLog } from "@/lib/audit";
+import { invalidateCache, CACHE_KEYS } from "@/lib/cache";
 
 export async function GET() {
   try {
@@ -65,6 +66,9 @@ export async function PUT(req: Request) {
         },
       });
     }
+
+    // Invalidate cached storefront settings & delivery config
+    await invalidateCache(CACHE_KEYS.STORE_SETTINGS, CACHE_KEYS.STORE_DELIVERY_CONFIG);
 
     // Write audit log
     await writeAuditLog({

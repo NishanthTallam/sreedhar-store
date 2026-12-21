@@ -34,6 +34,12 @@ export async function addAddress(formData: FormData) {
     });
     const isDefault = existingCount === 0;
 
+    const rawLat = formData.get("latitude");
+    const rawLng = formData.get("longitude");
+    const latitude = rawLat ? Number(rawLat) : null;
+    const longitude = rawLng ? Number(rawLng) : null;
+    const formattedAddress = (formData.get("formattedAddress") as string) || null;
+
     await prisma.address.create({
       data: {
         userId: session.user.id,
@@ -46,6 +52,9 @@ export async function addAddress(formData: FormData) {
         state: formData.get("state") as string,
         pincode: formData.get("pincode") as string,
         type: (formData.get("type") as "HOME" | "WORK" | "OTHER") || "HOME",
+        latitude: latitude !== null && Number.isFinite(latitude) ? latitude : null,
+        longitude: longitude !== null && Number.isFinite(longitude) ? longitude : null,
+        formattedAddress,
         isDefault,
       }
     });
@@ -63,6 +72,12 @@ export async function updateAddress(formData: FormData) {
     const session = await requireAuth();
     const id = formData.get("id") as string;
 
+    const rawLat = formData.get("latitude");
+    const rawLng = formData.get("longitude");
+    const latitude = rawLat ? Number(rawLat) : undefined;
+    const longitude = rawLng ? Number(rawLng) : undefined;
+    const formattedAddress = formData.get("formattedAddress");
+
     await prisma.address.update({
       where: {
         id,
@@ -78,6 +93,9 @@ export async function updateAddress(formData: FormData) {
         state: formData.get("state") as string,
         pincode: formData.get("pincode") as string,
         type: (formData.get("type") as "HOME" | "WORK" | "OTHER") || "HOME",
+        ...(latitude !== undefined && Number.isFinite(latitude) ? { latitude } : {}),
+        ...(longitude !== undefined && Number.isFinite(longitude) ? { longitude } : {}),
+        ...(typeof formattedAddress === "string" && formattedAddress ? { formattedAddress } : {}),
       }
     });
 

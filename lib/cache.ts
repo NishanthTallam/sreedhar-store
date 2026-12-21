@@ -58,5 +58,6 @@ export const CACHE_KEYS = {
   ALL_CATEGORIES: "all:categories",
   ALL_BRANDS: "all:brands",
   STORE_SETTINGS: "store:settings",
+  STORE_DELIVERY_CONFIG: "store:delivery-config",
   DASHBOARD_KPI: "dashboard:kpi",
 } as const;
