@@ -5,7 +5,6 @@ import Link from "next/link"
 import Image from "next/image"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Search, Heart, Bell, User, Menu, LogOut, Package, ShoppingCart, X, Home, Grid, MessageCircle, Key, ChevronRight } from "lucide-react"
-import { HeaderLocationButton } from "@/components/location/HeaderLocationButton"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { Badge } from "@/components/ui/Badge"
@@ -221,17 +220,32 @@ export function Header() {
               )}
             </DrawerContent>
           </Drawer>
-          <Link prefetch={false} href="/" className="flex items-center gap-2">
-            <span className="text-xl font-bold text-brand-700">Sreedhar Store</span>
+          <Link prefetch={false} href="/" className="flex items-center gap-2 shrink-0">
+            <Image
+              src="/sreedhar-logo-color.png"
+              alt="Sreedhar Store logo"
+              width={44}
+              height={40}
+              className="h-9 w-auto shrink-0 object-contain"
+              priority
+            />
+            <span className="text-lg font-bold text-brand-700 whitespace-nowrap sm:text-xl">Sreedhar Store</span>
           </Link>
         </div>
 
-        {/* Desktop: Logo & Location */}
-        <div className="hidden md:flex items-center gap-6">
-          <Link prefetch={false} href="/" className="flex items-center gap-2 shrink-0">
-            <span className="text-2xl font-bold text-brand-700">Sreedhar Store</span>
+        {/* Desktop: Logo */}
+        <div className="hidden md:flex items-center">
+          <Link prefetch={false} href="/" className="flex items-center gap-2.5 shrink-0">
+            <Image
+              src="/sreedhar-logo-color.png"
+              alt="Sreedhar Store logo"
+              width={48}
+              height={43}
+              className="h-10 w-auto shrink-0 object-contain"
+              priority
+            />
+            <span className="text-2xl font-bold text-brand-700 whitespace-nowrap">Sreedhar Store</span>
           </Link>
-          <HeaderLocationButton variant="desktop" />
         </div>
 
         {/* Search Bar */}
@@ -313,7 +327,7 @@ export function Header() {
             </Link>
           )}
 
-          {isMounted && session ? (
+          {isMounted && session && (
             <Link prefetch={false} href="/account/notifications">
               <Button variant="ghost" size="sm" className="px-2 relative">
                 <Bell className="h-5 w-5" />
@@ -325,11 +339,6 @@ export function Header() {
                 <span className="sr-only">Notifications</span>
               </Button>
             </Link>
-          ) : (
-            <Button variant="ghost" size="sm" className="px-2 relative" disabled>
-              <Bell className="h-5 w-5" />
-              <span className="sr-only">Notifications</span>
-            </Button>
           )}
 
           <div className="hidden md:flex items-center">
@@ -375,7 +384,6 @@ export function Header() {
           </div>
         </div>
       </div>
-      <HeaderLocationButton variant="mobile" />
     </header>
 
     {/* Mobile search overlay */}

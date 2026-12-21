@@ -29,7 +29,7 @@ export default function CartItemCard({ item, onUpdateQuantity, onRemove, onMoveT
             <h4 className="text-sm font-medium text-neutral-900 line-clamp-2 pr-4">{item.productName}</h4>
             <p className="mt-1 text-xs text-neutral-500">{item.variantLabel}</p>
           </div>
-          <p className="text-sm font-semibold text-neutral-900 whitespace-nowrap">₹{item.price}</p>
+          <p className="text-sm font-semibold text-neutral-900 whitespace-nowrap">₹{Number(item.price).toFixed(2)}</p>
         </div>
         
         <div className="flex items-center gap-4 mt-4">

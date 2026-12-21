@@ -41,16 +41,18 @@ export default function ProductDetailClient({ product }: { product: ProductWithR
   return (
     <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
       {/* Image Gallery */}
-      <div className="relative aspect-square w-full overflow-hidden rounded-3xl bg-neutral-50 border border-neutral-200">
+      <div className="relative aspect-square w-full overflow-hidden rounded-3xl border border-neutral-200 bg-white p-6 sm:p-8">
         {product.images.length > 0 ? (
-          <Image
-            src={product.images[0]}
-            alt={product.name}
-            fill
-            className="object-cover object-center"
-            sizes="(max-width: 1024px) 100vw, 50vw"
-            priority
-          />
+          <div className="relative h-full w-full">
+            <Image
+              src={product.images[0]}
+              alt={product.name}
+              fill
+              className="object-contain object-center"
+              sizes="(max-width: 1024px) 100vw, 50vw"
+              priority
+            />
+          </div>
         ) : (
           <div className="flex h-full w-full items-center justify-center text-neutral-400">No Image</div>
         )}
@@ -75,35 +77,58 @@ export default function ProductDetailClient({ product }: { product: ProductWithR
         </div>
 
         {/* Selected Variant Price Info */}
-        {selectedVariant && (
-          <div className="mb-8">
-            <div className="flex items-center gap-3 mb-8">
-              <span className="text-5xl font-bold tracking-tight text-neutral-900">₹{selectedVariant.price.toString()}</span>
-              {selectedVariant.mrpPrice && (
-                <div className="flex flex-col pb-1">
-                  <span className="text-lg text-neutral-500 line-through decoration-1">₹{selectedVariant.mrpPrice.toString()}</span>
-                  {selectedVariant.discount && (
-                    <span className="inline-block rounded bg-[#c82020] px-1.5 py-0.5 text-[11px] font-bold text-white tracking-wider w-fit">
-                      {selectedVariant.discount.toString()}% OFF
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
+        {selectedVariant && (() => {
+          const priceNum = Number(selectedVariant.price);
+          const mrpNum = selectedVariant.mrpPrice !== null && selectedVariant.mrpPrice !== undefined
+            ? Number(selectedVariant.mrpPrice)
+            : 0;
+          const discountNum = selectedVariant.discount !== null && selectedVariant.discount !== undefined
+            ? Number(selectedVariant.discount)
+            : 0;
+          const hasMrpDiscount = mrpNum > priceNum && priceNum > 0;
+          const displayDiscount =
+            discountNum > 0
+              ? Math.round(discountNum)
+              : hasMrpDiscount
+                ? Math.round(((mrpNum - priceNum) / mrpNum) * 100)
+                : 0;
 
-            <div className="flex items-center justify-between">
-              <span className="text-lg font-medium text-neutral-900">{selectedVariant.label} {selectedVariant.unit}</span>
-              <button
-                onClick={handleAddToCart}
-                disabled={selectedVariant.stock === 0 || isAdding || isInCart}
-                className="inline-flex gap-2 items-center rounded-lg bg-[#16a34a] px-8 py-2.5 text-base font-bold text-white hover:bg-[#15803d] disabled:bg-neutral-300 disabled:cursor-not-allowed transition-colors"
-              >
-                <ShoppingCart className="h-5 w-5" />
-                {selectedVariant.stock === 0 ? "Out of Stock" : isInCart ? "In Cart" : isAdding ? "Adding..." : "Add to Cart"}
-              </button>
+          return (
+            <div className="mb-8">
+              <div className="flex items-center gap-3 mb-8">
+                <span className="text-5xl font-bold tracking-tight text-neutral-900">
+                  ₹{priceNum.toLocaleString("en-IN")}
+                </span>
+                {hasMrpDiscount && (
+                  <div className="flex flex-col pb-1">
+                    <span className="text-lg text-neutral-500 line-through decoration-1">
+                      ₹{mrpNum.toLocaleString("en-IN")}
+                    </span>
+                    {displayDiscount > 0 && (
+                      <span className="inline-block rounded bg-[#c82020] px-1.5 py-0.5 text-[11px] font-bold text-white tracking-wider w-fit">
+                        {displayDiscount}% OFF
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-lg font-medium text-neutral-900">
+                  {selectedVariant.label} {selectedVariant.unit}
+                </span>
+                <button
+                  onClick={handleAddToCart}
+                  disabled={selectedVariant.stock === 0 || isAdding || isInCart}
+                  className="inline-flex gap-2 items-center rounded-lg bg-[#16a34a] px-8 py-2.5 text-base font-bold text-white hover:bg-[#15803d] disabled:bg-neutral-300 disabled:cursor-not-allowed transition-colors"
+                >
+                  <ShoppingCart className="h-5 w-5" />
+                  {selectedVariant.stock === 0 ? "Out of Stock" : isInCart ? "In Cart" : isAdding ? "Adding..." : "Add to Cart"}
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Variants Selection Grid */}
         {product.variants.length > 0 && selectedVariant && (

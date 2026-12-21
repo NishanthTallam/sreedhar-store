@@ -51,7 +51,7 @@ export function Footer() {
 
             <h4 className="font-semibold text-neutral-900 mt-4">Support</h4>
             <Link prefetch={false} href="/help" className="text-sm text-neutral-600 hover:text-brand-600">Help Center</Link>
-            <Link prefetch={false} href="/help" className="text-sm text-neutral-600 hover:text-brand-600">Track Order</Link>
+            <Link prefetch={false} href="/account/orders" className="text-sm text-neutral-600 hover:text-brand-600">Track Order</Link>
             <Link prefetch={false} href="/contact" className="text-sm text-neutral-600 hover:text-brand-600">Raise Complaint</Link>
           </div>
 

@@ -60,27 +60,124 @@ export default function AdminBannersPage() {
     }
   };
 
+  const compressBannerImage = async (file: File): Promise<File> => {
+    const MAX_DIRECT_BYTES = 2 * 1024 * 1024; // 2 MB
+    const MAX_WIDTH = 1920;
+
+    // Skip non-raster formats (e.g. SVG/GIF) or already small files
+    if (
+      file.type === "image/svg+xml" ||
+      file.type === "image/gif" ||
+      file.size <= MAX_DIRECT_BYTES
+    ) {
+      return file;
+    }
+
+    return new Promise((resolve) => {
+      const img = new Image();
+      const objectUrl = URL.createObjectURL(file);
+
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        let { width, height } = img;
+        if (width > MAX_WIDTH) {
+          height = Math.round((height * MAX_WIDTH) / width);
+          width = MAX_WIDTH;
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob || blob.size >= file.size) {
+              resolve(file);
+              return;
+            }
+            const baseName = file.name.replace(/\.[^.]+$/, "");
+            resolve(
+              new File([blob], `${baseName}.webp`, {
+                type: "image/webp",
+                lastModified: Date.now(),
+              })
+            );
+          },
+          "image/webp",
+          0.86
+        );
+      };
+
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      };
+
+      img.src = objectUrl;
+    });
+  };
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files || e.target.files.length === 0) return;
     setUploading(true);
-    const file = e.target.files[0];
-    
+    const originalFile = e.target.files[0];
+
     try {
-      const response = await fetch(`/api/upload?filename=${encodeURIComponent(file.name)}`, {
-        method: 'POST',
-        body: file,
-      });
-      const data = await response.json();
-      if (data.url) {
-        setFormData(prev => ({ ...prev, imageUrl: data.url }));
+      if (!originalFile.type.startsWith("image/")) {
+        throw new Error("Please select a valid image file (JPG, PNG, or WebP).");
+      }
+
+      const fileToUpload = await compressBannerImage(originalFile);
+
+      if (fileToUpload.size > 4.4 * 1024 * 1024) {
+        throw new Error(
+          `Image is too large (${(fileToUpload.size / (1024 * 1024)).toFixed(1)} MB). Please upload an image under 4 MB.`
+        );
+      }
+
+      const response = await fetch(
+        `/api/upload?filename=${encodeURIComponent(fileToUpload.name)}`,
+        {
+          method: "POST",
+          body: fileToUpload,
+        }
+      );
+
+      const rawText = await response.text();
+      let data: any = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        data = null;
+      }
+
+      if (!response.ok) {
+        if (response.status === 413) {
+          throw new Error(
+            "Image file is too large for upload (limit is ~4.5 MB). Please resize or compress the banner image and try again."
+          );
+        }
+        throw new Error(
+          data?.error || rawText.slice(0, 120) || `Upload failed (HTTP ${response.status})`
+        );
+      }
+
+      if (data?.url) {
+        setFormData((prev) => ({ ...prev, imageUrl: data.url }));
       } else {
-        throw new Error(data.error || 'Upload failed');
+        throw new Error(data?.error || "Upload failed");
       }
     } catch (err: any) {
-      alert(err.message || 'Error uploading image');
+      alert(err.message || "Error uploading image");
     } finally {
       setUploading(false);
-      e.target.value = '';
+      e.target.value = "";
     }
   };
 
@@ -161,6 +258,9 @@ export default function AdminBannersPage() {
                   </button>
                 </div>
               </div>
+              <p className="text-xs text-neutral-500">
+                Recommended: 1920 × 600 px (16:5 ratio), under 4 MB. Large images are automatically optimized before upload.
+              </p>
               {formData.imageUrl && (
                 <div className="mt-2 h-20 w-32 rounded-md overflow-hidden border border-neutral-200 bg-neutral-50 flex items-center justify-center">
                    <img src={formData.imageUrl} alt="Preview" className="max-h-full max-w-full object-contain" />

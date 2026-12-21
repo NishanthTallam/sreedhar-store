@@ -10,8 +10,8 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "General Store — Fresh Groceries Delivered Locally",
-    template: "%s | General Store",
+    default: "Sreedhar Store — Fresh Groceries Delivered Locally",
+    template: "%s | Sreedhar Store",
   },
   description:
     "Order fresh groceries, household essentials, and daily needs online. Fast local delivery with cash on delivery. Browse by category, apply coupons, and track your orders.",

@@ -32,12 +32,8 @@ export function HeaderLocationButton({ variant }: HeaderLocationButtonProps) {
       ? "Free pickup at store"
       : isChecking
         ? "Checking..."
-        : quote
-          ? quote.eligible
-            ? quote.freeDeliveryApplied
-              ? `${quote.distanceKm?.toFixed(1)} km · Free`
-              : `${quote.distanceKm?.toFixed(1)} km · ₹${quote.deliveryCharge.toFixed(0)}`
-            : "Outside delivery area"
+        : quote && !quote.eligible
+          ? "Outside delivery area"
           : "Delivering to";
 
   if (variant === "mobile") {

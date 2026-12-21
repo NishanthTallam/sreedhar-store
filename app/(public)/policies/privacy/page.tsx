@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
 export const metadata = {
-  title: "Privacy Policy | Sreedhar Store",
+  title: "Privacy Policy",
   description: "Privacy Policy of Sreedhar Store",
 };
 

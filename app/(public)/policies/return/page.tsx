@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
 export const metadata = {
-  title: "Return & Refund Policy | Sreedhar Store",
+  title: "Return & Refund Policy",
   description: "Return & Refund Policy of Sreedhar Store",
 };
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
 export const metadata = {
-  title: "Cancellation Policy | Sreedhar Store",
+  title: "Cancellation Policy",
   description: "Cancellation Policy of Sreedhar Store",
 };
 

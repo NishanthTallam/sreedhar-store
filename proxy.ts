@@ -38,12 +38,11 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // Protect /account routes
-  if (pathname.startsWith("/account")) {
+  // Protect /account and /checkout routes
+  if (pathname.startsWith("/account") || pathname.startsWith("/checkout")) {
     if (!isAuth) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
-    // We assume any logged in user can see /account, or we could restrict to CUSTOMER
   }
 
   // Protect auth routes from already logged-in users

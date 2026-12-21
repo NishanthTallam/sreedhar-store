@@ -22,7 +22,7 @@ export function CategoryNav({ categories }: CategoryNavProps) {
   return (
     <div className="sticky top-16 z-30 w-full border-b border-neutral-200 bg-white shadow-sm md:top-[65px]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center overflow-x-auto py-2 no-scrollbar">
+        <div className="flex items-center overflow-x-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <nav className="flex items-center gap-6 whitespace-nowrap">
             {categories.map((category) => {
               const href = `/category/${category.slug}`

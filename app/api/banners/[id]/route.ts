@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/rbac";
 import { bannerSchema } from "@/lib/validators/banner";
+import { revalidatePath } from "next/cache";
+import { invalidateCache, CACHE_KEYS } from "@/lib/cache";
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -28,6 +30,9 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       }
     });
 
+    await invalidateCache(CACHE_KEYS.HOMEPAGE_BANNERS);
+    revalidatePath("/");
+
     return NextResponse.json({ success: true, data: banner });
   } catch (error) {
     console.error("[BANNERS_PUT]", error);
@@ -43,6 +48,9 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     await prisma.banner.delete({
       where: { id },
     });
+
+    await invalidateCache(CACHE_KEYS.HOMEPAGE_BANNERS);
+    revalidatePath("/");
 
     return NextResponse.json({ success: true });
   } catch (error) {

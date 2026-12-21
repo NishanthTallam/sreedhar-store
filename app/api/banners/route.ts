@@ -4,6 +4,8 @@ import { bannerSchema } from "@/lib/validators/banner";
 import { requireAdmin } from "@/lib/rbac";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
+import { revalidatePath } from "next/cache";
+import { invalidateCache, CACHE_KEYS } from "@/lib/cache";
 
 export async function GET(req: Request) {
   try {
@@ -64,6 +66,9 @@ export async function POST(req: Request) {
         endsAt: data.endsAt,
       }
     });
+
+    await invalidateCache(CACHE_KEYS.HOMEPAGE_BANNERS);
+    revalidatePath("/");
 
     return NextResponse.json({ success: true, data: banner }, { status: 201 });
   } catch (error) {

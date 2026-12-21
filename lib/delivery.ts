@@ -48,7 +48,7 @@ export interface PublicDeliveryConfig {
   deliveryFeeSlabs: DeliveryFeeSlab[];
 }
 
-export type RouteSource = "GOOGLE_ROUTES" | "HAVERSINE_ESTIMATE" | "PICKUP";
+export type RouteSource = "OSRM_ROUTE" | "HAVERSINE_ESTIMATE" | "PICKUP";
 
 export interface DeliveryQuote {
   eligible: boolean;
@@ -192,20 +192,19 @@ export function calculateDeliveryChargeForDistance(
   };
 }
 
-export function buildGoogleMapsNavigationUrl(
+export function buildNavigationUrl(
   destLat: number,
   destLng: number,
   originLat?: number | null,
   originLng?: number | null
 ): string {
-  const dest = `${destLat},${destLng}`;
   if (
     typeof originLat === "number" &&
     typeof originLng === "number" &&
     Number.isFinite(originLat) &&
     Number.isFinite(originLng)
   ) {
-    return `https://www.google.com/maps/dir/?api=1&origin=${originLat},${originLng}&destination=${dest}&travelmode=driving`;
+    return `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${originLat}%2C${originLng}%3B${destLat}%2C${destLng}`;
   }
-  return `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=driving`;
+  return `https://www.openstreetmap.org/?mlat=${destLat}&mlon=${destLng}#map=16/${destLat}/${destLng}`;
 }

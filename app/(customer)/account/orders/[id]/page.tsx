@@ -8,7 +8,7 @@ import Image from "next/image";
 import { OrderRealtimeListener } from "@/components/realtime/OrderRealtimeListener";
 
 export const metadata = {
-  title: "Order Details | General Store",
+  title: "Order Details",
 };
 
 const STEPS: { status: OrderStatus; label: string }[] = [

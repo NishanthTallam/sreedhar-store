@@ -2,14 +2,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCart, addToCart, removeFromCart, updateCartQuantity, moveFromWishlist } from "@/lib/api/cart";
 import { useStore } from "@/store/useStore";
 import { useToast } from "@/hooks/useToast";
+import { useSession } from "@/lib/auth-client";
 
 export function useCart() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { data: session } = useSession();
   const { setCartData, optimisticAddToCart, optimisticRemoveFromCart, optimisticUpdateQuantity } = useStore();
 
   const query = useQuery({
     queryKey: ["cart"],
+    enabled: Boolean(session?.user),
+    staleTime: 60_000,
+    retry: false,
     queryFn: async () => {
       const data = await getCart();
       setCartData(data);

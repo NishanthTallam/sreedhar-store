@@ -5,7 +5,7 @@ import Link from "next/link";
 import { format } from "date-fns";
 import { OrderStatus } from "@prisma/client";
 import { OrderRealtimeListener } from "@/components/realtime/OrderRealtimeListener";
-import { buildGoogleMapsNavigationUrl } from "@/lib/delivery";
+import { buildNavigationUrl } from "@/lib/delivery";
 import { getStoreDeliveryConfig } from "@/lib/maps";
 
 export const metadata = {
@@ -68,7 +68,7 @@ export default async function AdminOrderDetailsPage(props: { params: Promise<{ i
   const destLng = order.deliveryLongitude ?? order.address?.longitude ?? null;
   const navUrl =
     destLat !== null && destLng !== null
-      ? buildGoogleMapsNavigationUrl(
+      ? buildNavigationUrl(
           destLat,
           destLng,
           storeConfig.storeLatitude,
@@ -334,11 +334,13 @@ export default async function AdminOrderDetailsPage(props: { params: Promise<{ i
                     {order.deliveryRouteSource && (
                       <p>
                         <span className="font-semibold">Route Source:</span>{" "}
-                        {order.deliveryRouteSource === "GOOGLE_ROUTES"
-                          ? "Google Routes API"
-                          : order.deliveryRouteSource === "HAVERSINE_ESTIMATE"
-                            ? "Estimated Road Distance"
-                            : order.deliveryRouteSource}
+                        {order.deliveryRouteSource === "OSRM_ROUTE"
+                          ? "OpenStreetMap Road Route"
+                          : order.deliveryRouteSource === "GOOGLE_ROUTES"
+                            ? "Google Routes API"
+                            : order.deliveryRouteSource === "HAVERSINE_ESTIMATE"
+                              ? "Estimated Road Distance"
+                              : order.deliveryRouteSource}
                       </p>
                     )}
                     {destLat !== null && destLng !== null && (
@@ -353,7 +355,7 @@ export default async function AdminOrderDetailsPage(props: { params: Promise<{ i
                         rel="noreferrer"
                         className="mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700"
                       >
-                        Open in Google Maps Navigation &rarr;
+                        Open Driving Route &rarr;
                       </a>
                     )}
                   </div>

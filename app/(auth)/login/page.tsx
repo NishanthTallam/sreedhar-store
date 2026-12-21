@@ -75,13 +75,16 @@ function LoginForm() {
 
       <form className="space-y-5" onSubmit={handleLogin}>
         <div>
-          <label className="block text-sm font-medium text-neutral-700 mb-1.5">Email address</label>
+          <label htmlFor="login-email" className="block text-sm font-medium text-neutral-700 mb-1.5">Email address</label>
           <div className="relative">
             <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
               <EnvelopeIcon className="h-5 w-5 text-neutral-400" />
             </div>
             <input
+              id="login-email"
+              name="email"
               type="email"
+              autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -92,13 +95,16 @@ function LoginForm() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-neutral-700 mb-1.5">Password</label>
+          <label htmlFor="login-password" className="block text-sm font-medium text-neutral-700 mb-1.5">Password</label>
           <div className="relative">
             <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
               <LockClosedIcon className="h-5 w-5 text-neutral-400" />
             </div>
             <input
+              id="login-password"
+              name="password"
               type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -108,6 +114,7 @@ function LoginForm() {
             <div className="absolute inset-y-0 right-0 flex items-center pr-2">
               <button
                 type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
                 onClick={() => setShowPassword(!showPassword)}
                 className="p-1.5 text-neutral-400 hover:text-neutral-600 focus:outline-none rounded-md hover:bg-neutral-100 transition-colors"
               >

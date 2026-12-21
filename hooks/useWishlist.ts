@@ -2,14 +2,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getWishlist, addToWishlist, removeFromWishlist, moveFromCart } from "@/lib/api/wishlist";
 import { useStore } from "@/store/useStore";
 import { useToast } from "@/hooks/useToast";
+import { useSession } from "@/lib/auth-client";
 
 export function useWishlist() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { data: session } = useSession();
   const { setWishlistData, optimisticToggleWishlist } = useStore();
 
   const query = useQuery({
     queryKey: ["wishlist"],
+    enabled: Boolean(session?.user),
+    staleTime: 60_000,
+    retry: false,
     queryFn: async () => {
       const data = await getWishlist();
       setWishlistData(data || []);

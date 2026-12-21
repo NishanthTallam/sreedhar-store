@@ -58,15 +58,40 @@ export function VariantSelector({
             </div>
             
             <div className="mt-2 flex items-center gap-2 flex-wrap">
-              <span className="text-sm font-bold text-neutral-900">₹{variant.price}</span>
-              {variant.mrpPrice && (
-                <span className="text-sm text-neutral-500 line-through">₹{variant.mrpPrice}</span>
-              )}
-              {variant.discount && (
-                <span className="rounded bg-[#c82020] px-1.5 py-0.5 text-[10px] font-bold text-white tracking-wider">
-                  {variant.discount}% OFF
-                </span>
-              )}
+              {(() => {
+                const priceNum = Number(variant.price);
+                const mrpNum = variant.mrpPrice !== null && variant.mrpPrice !== undefined
+                  ? Number(variant.mrpPrice)
+                  : 0;
+                const discountNum = variant.discount !== null && variant.discount !== undefined
+                  ? Number(variant.discount)
+                  : 0;
+                const hasMrpDiscount = mrpNum > priceNum && priceNum > 0;
+                const displayDiscount =
+                  discountNum > 0
+                    ? Math.round(discountNum)
+                    : hasMrpDiscount
+                      ? Math.round(((mrpNum - priceNum) / mrpNum) * 100)
+                      : 0;
+
+                return (
+                  <>
+                    <span className="text-sm font-bold text-neutral-900">
+                      ₹{priceNum.toLocaleString("en-IN")}
+                    </span>
+                    {hasMrpDiscount && (
+                      <span className="text-sm text-neutral-500 line-through">
+                        ₹{mrpNum.toLocaleString("en-IN")}
+                      </span>
+                    )}
+                    {displayDiscount > 0 && (
+                      <span className="rounded bg-[#c82020] px-1.5 py-0.5 text-[10px] font-bold text-white tracking-wider">
+                        {displayDiscount}% OFF
+                      </span>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           </button>
         )

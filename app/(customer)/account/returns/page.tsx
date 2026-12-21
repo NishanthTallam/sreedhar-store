@@ -6,7 +6,7 @@ import { ReturnStatus } from "@prisma/client";
 import Image from "next/image";
 
 export const metadata = {
-  title: "My Returns | General Store",
+  title: "My Returns",
 };
 
 export default async function CustomerReturnsPage() {

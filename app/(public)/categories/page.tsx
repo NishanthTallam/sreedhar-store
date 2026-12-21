@@ -4,7 +4,7 @@ import Image from "next/image";
 import { Grid } from "lucide-react";
 
 export const metadata = {
-  title: "All Categories | Sreedhar Store",
+  title: "All Categories",
   description: "Browse all product categories at Sreedhar General Store.",
 };
 

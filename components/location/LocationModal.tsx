@@ -8,7 +8,6 @@ import {
   Search,
   Loader2,
   X,
-  CheckCircle2,
   AlertTriangle,
   Store,
   Truck,
@@ -337,19 +336,9 @@ export function LocationModal() {
             </div>
           )}
 
-          {!isChecking && quote && (
-            <div
-              className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm ${
-                quote.eligible
-                  ? "border-brand-200 bg-brand-50 text-brand-800"
-                  : "border-red-200 bg-red-50 text-red-800"
-              }`}
-            >
-              {quote.eligible ? (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
-              ) : (
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-              )}
+          {!isChecking && quote && !quote.eligible && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-800">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="font-medium">{quote.message}</p>
                 {quote.fulfillmentType === "DELIVERY" && quote.distanceKm !== null && (
@@ -357,23 +346,18 @@ export function LocationModal() {
                     Distance: {quote.distanceKm.toFixed(1)} km
                     {quote.durationMin ? ` · ~${quote.durationMin} min drive` : ""}
                     {quote.routeSource === "HAVERSINE_ESTIMATE" ? " (estimated)" : ""}
-                    {quote.eligible && quote.freeDeliveryAbove > 0 && !quote.freeDeliveryApplied
-                      ? ` · Free delivery on orders ₹${quote.freeDeliveryAbove}+`
-                      : ""}
                   </p>
                 )}
-                {!quote.eligible &&
-                  quote.errorCode === "OUT_OF_RANGE" &&
-                  quote.storePickupEnabled && (
-                    <button
-                      type="button"
-                      onClick={() => setFulfillmentType("PICKUP")}
-                      className="mt-1 inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-300 hover:bg-brand-50"
-                    >
-                      <Store className="h-3.5 w-3.5" />
-                      Switch to Free Store Pickup
-                    </button>
-                  )}
+                {quote.errorCode === "OUT_OF_RANGE" && quote.storePickupEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => setFulfillmentType("PICKUP")}
+                    className="mt-1 inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-300 hover:bg-brand-50"
+                  >
+                    <Store className="h-3.5 w-3.5" />
+                    Switch to Free Store Pickup
+                  </button>
+                )}
               </div>
             </div>
           )}

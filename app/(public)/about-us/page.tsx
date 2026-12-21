@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronRight, Store, Truck, ShieldCheck, Heart } from "lucide-react";
 
 export const metadata = {
-  title: "About Us | Sreedhar Store",
+  title: "About Us",
   description: "Learn more about Sreedhar Store",
 };
 
