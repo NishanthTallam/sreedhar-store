@@ -131,7 +131,7 @@ export default async function ProductsPage({
         <div className="min-w-0 flex-1">
           {products.length > 0 ? (
             <div className="grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 sm:gap-3.5 lg:grid-cols-4 xl:grid-cols-5">
-              {products.map((product) => {
+              {products.map((product, index) => {
                 const displayProps = getDisplayVariantProps(
                   product.variants,
                   product.avgRating
@@ -145,6 +145,7 @@ export default async function ProductsPage({
                     slug={product.slug}
                     brandName={product.brand?.name}
                     imageUrl={product.images[0] || ""}
+                    priority={index < 2}
                     {...displayProps}
                   />
                 );

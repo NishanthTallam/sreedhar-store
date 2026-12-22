@@ -51,7 +51,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
 
       {products.length > 0 ? (
         <div className="grid grid-cols-2 items-stretch gap-3 sm:grid-cols-3 sm:gap-3.5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-          {products.map((product) => {
+          {products.map((product, index) => {
             const displayProps = getDisplayVariantProps(
               product.variants,
               product.avgRating
@@ -65,6 +65,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
                 slug={product.slug}
                 brandName={product.brand?.name}
                 imageUrl={product.images[0] || ""}
+                priority={index < 2}
                 {...displayProps}
               />
             );

@@ -51,6 +51,35 @@ interface LocationContextValue {
 const STORAGE_KEY = "sreedhar_delivery_location_v1";
 const MODE_STORAGE_KEY = "sreedhar_fulfillment_mode_v1";
 
+// Module-level dedupe + short TTL cache so /api/delivery/config isn't double-fetched
+let cachedConfigData: { data: PublicDeliveryConfig; expiresAt: number } | null = null;
+let inflightConfigPromise: Promise<PublicDeliveryConfig | null> | null = null;
+
+async function fetchDeliveryConfigOnce(force = false): Promise<PublicDeliveryConfig | null> {
+  const now = Date.now();
+  if (!force && cachedConfigData && cachedConfigData.expiresAt > now) {
+    return cachedConfigData.data;
+  }
+  if (!force && inflightConfigPromise) {
+    return inflightConfigPromise;
+  }
+  inflightConfigPromise = fetch("/api/delivery/config")
+    .then((res) => (res.ok ? res.json() : null))
+    .then((json) => {
+      if (json?.success && json.data) {
+        const cfg = json.data as PublicDeliveryConfig;
+        cachedConfigData = { data: cfg, expiresAt: Date.now() + 60_000 };
+        return cfg;
+      }
+      return null;
+    })
+    .catch(() => null)
+    .finally(() => {
+      inflightConfigPromise = null;
+    });
+  return inflightConfigPromise;
+}
+
 const LocationContext = createContext<LocationContextValue | null>(null);
 
 export function LocationProvider({ children }: { children: React.ReactNode }) {
@@ -74,16 +103,13 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
 
   const refreshConfig = useCallback(async () => {
     try {
-      const res = await fetch("/api/delivery/config");
-      if (res.ok) {
-        const json = await res.json();
-        if (json.success && json.data) {
-          setConfig(json.data as PublicDeliveryConfig);
-          if (!json.data.homeDeliveryEnabled && json.data.storePickupEnabled) {
-            setFulfillmentTypeState("PICKUP");
-          } else if (!json.data.storePickupEnabled && json.data.homeDeliveryEnabled) {
-            setFulfillmentTypeState("DELIVERY");
-          }
+      const cfg = await fetchDeliveryConfigOnce(true);
+      if (cfg) {
+        setConfig(cfg);
+        if (!cfg.homeDeliveryEnabled && cfg.storePickupEnabled) {
+          setFulfillmentTypeState("PICKUP");
+        } else if (!cfg.storePickupEnabled && cfg.homeDeliveryEnabled) {
+          setFulfillmentTypeState("DELIVERY");
         }
       }
     } catch (err) {
@@ -114,19 +140,15 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
         setHydrated(true);
       }
     });
-    fetch("/api/delivery/config")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (cancelled || !json?.success || !json.data) return;
-        const cfg = json.data as PublicDeliveryConfig;
-        setConfig(cfg);
-        if (!cfg.homeDeliveryEnabled && cfg.storePickupEnabled) {
-          setFulfillmentTypeState("PICKUP");
-        } else if (!cfg.storePickupEnabled && cfg.homeDeliveryEnabled) {
-          setFulfillmentTypeState("DELIVERY");
-        }
-      })
-      .catch(() => {});
+    fetchDeliveryConfigOnce(false).then((cfg) => {
+      if (cancelled || !cfg) return;
+      setConfig(cfg);
+      if (!cfg.homeDeliveryEnabled && cfg.storePickupEnabled) {
+        setFulfillmentTypeState("PICKUP");
+      } else if (!cfg.storePickupEnabled && cfg.homeDeliveryEnabled) {
+        setFulfillmentTypeState("DELIVERY");
+      }
+    });
     return () => {
       cancelled = true;
     };

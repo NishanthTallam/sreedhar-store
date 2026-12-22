@@ -136,13 +136,13 @@ export default function ContactUsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div className="space-y-2">
                   <label htmlFor="name" className="text-sm font-medium text-neutral-900">Full Name</label>
-                  <Input id="name" placeholder="John Doe" {...register("name")} />
+                  <Input id="name" autoComplete="name" placeholder="John Doe" {...register("name")} />
                   {errors.name && <p className="text-sm text-red-500">{errors.name.message}</p>}
                 </div>
                 
                 <div className="space-y-2">
                   <label htmlFor="email" className="text-sm font-medium text-neutral-900">Email Address</label>
-                  <Input id="email" type="email" placeholder="john@example.com" {...register("email")} />
+                  <Input id="email" type="email" autoComplete="email" placeholder="john@example.com" {...register("email")} />
                   {errors.email && <p className="text-sm text-red-500">{errors.email.message}</p>}
                 </div>
               </div>
@@ -150,7 +150,7 @@ export default function ContactUsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div className="space-y-2">
                   <label htmlFor="phone" className="text-sm font-medium text-neutral-900">Phone Number</label>
-                  <Input id="phone" type="tel" placeholder="+91 9876543210" {...register("phone")} />
+                  <Input id="phone" type="tel" autoComplete="tel" placeholder="+91 9876543210" {...register("phone")} />
                   {errors.phone && <p className="text-sm text-red-500">{errors.phone.message}</p>}
                 </div>
                 

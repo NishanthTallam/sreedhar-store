@@ -25,6 +25,7 @@ interface ProductCardProps {
   stockStatus: "in-stock" | "low-stock" | "out-of-stock";
   isWishlisted?: boolean;
   variantId?: string;
+  priority?: boolean;
 }
 
 function ProductCardInner({
@@ -40,6 +41,7 @@ function ProductCardInner({
   stockStatus,
   isWishlisted = false,
   variantId,
+  priority = false,
 }: ProductCardProps) {
   const { addToCart, isAdding } = useCart();
   const { cartData } = useStore();
@@ -105,7 +107,7 @@ function ProductCardInner({
                 src={imageUrl}
                 alt={name}
                 fill
-                loading="lazy"
+                loading={priority ? "eager" : "lazy"}
                 className="object-contain object-center transition-transform duration-200 group-hover:scale-105"
                 sizes="(max-width: 639px) 50vw, (max-width: 767px) 33vw, (max-width: 1023px) 25vw, (max-width: 1279px) 20vw, 17vw"
               />

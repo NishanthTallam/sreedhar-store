@@ -227,7 +227,7 @@ export function Header() {
               width={44}
               height={40}
               className="h-9 w-auto shrink-0 object-contain"
-              priority
+              loading="eager"
             />
             <span className="text-lg font-bold text-brand-700 whitespace-nowrap sm:text-xl">Sreedhar Store</span>
           </Link>
@@ -242,7 +242,7 @@ export function Header() {
               width={48}
               height={43}
               className="h-10 w-auto shrink-0 object-contain"
-              priority
+              loading="eager"
             />
             <span className="text-2xl font-bold text-brand-700 whitespace-nowrap">Sreedhar Store</span>
           </Link>

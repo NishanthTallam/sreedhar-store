@@ -20,7 +20,7 @@ const Twitter = ({ className }: { className?: string }) => (
 
 export function Footer() {
   return (
-    <footer className="w-full border-t border-neutral-200 bg-neutral-50 pb-20 md:pb-0">
+    <footer className="relative z-10 w-full border-t border-neutral-200 bg-neutral-50 pb-20 md:pb-0">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
           <div className="flex flex-col gap-4">

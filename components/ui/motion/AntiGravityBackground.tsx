@@ -33,11 +33,11 @@ export function AntiGravityBackground({ children }: { children: React.ReactNode 
 
         .ag-root {
           position: relative;
-          min-height: 100%;
+          flex: 1;
         }
 
         .ag-bg {
-          position: fixed;
+          position: absolute;
           inset: 0;
           z-index: 0;
           pointer-events: none;
