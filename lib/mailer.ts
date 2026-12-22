@@ -1215,3 +1215,71 @@ export async function sendPaymentFailed(
     html: getBaseEmailTemplate("Payment Failed", content, cta),
   });
 }
+
+export async function sendEnquiryReplyEmail(params: {
+  to: string;
+  name: string;
+  subject: string;
+  originalMessage: string;
+  adminReply: string;
+}) {
+  const safeName = escapeHtml(params.name);
+  const safeSubject = escapeHtml(params.subject);
+  const safeReplyHtml = escapeHtml(params.adminReply).replace(/\r?\n/g, "<br>");
+  const safeOriginalHtml = escapeHtml(params.originalMessage).replace(/\r?\n/g, "<br>");
+
+  const content = `
+    <p style="margin:0 0 14px;">Hi <strong style="color:${TEXT_PRIMARY};">${safeName}</strong>,</p>
+    <p style="margin:0 0 14px;">
+      Thank you for contacting ${STORE_NAME}. Here is our response regarding
+      <strong style="color:${TEXT_PRIMARY};">${safeSubject}</strong>:
+    </p>
+
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin: 18px 0;">
+      <tr>
+        <td style="
+          background-color: ${BRAND_LIGHT};
+          border: 1px solid #BBF7D0;
+          border-left: 4px solid ${BRAND_GREEN};
+          border-radius: 10px;
+          padding: 16px 18px;
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+          font-size: 14px;
+          line-height: 22px;
+          color: ${TEXT_PRIMARY};
+        ">
+          ${safeReplyHtml}
+        </td>
+      </tr>
+    </table>
+
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin: 18px 0 0;">
+      <tr>
+        <td style="
+          background-color: ${PAGE_BG};
+          border: 1px solid ${BORDER};
+          border-radius: 10px;
+          padding: 14px 16px;
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+          font-size: 13px;
+          line-height: 20px;
+          color: ${TEXT_MUTED};
+        ">
+          <div style="font-weight: 600; color: ${TEXT_SECONDARY}; margin-bottom: 6px;">Your original message:</div>
+          ${safeOriginalHtml}
+        </td>
+      </tr>
+    </table>
+
+    <p style="margin:18px 0 0;">
+      If you have any more questions, simply reply to this email or call us at
+      <a href="tel:${STORE_PHONE.replace(/\s/g, "")}" style="color:${BRAND_GREEN}; text-decoration:none;">${STORE_PHONE}</a>.
+    </p>
+  `;
+
+  return sendMail({
+    to: params.to,
+    subject: `Re: ${params.subject}`,
+    html: getBaseEmailTemplate("Response to Your Enquiry", content),
+  });
+}

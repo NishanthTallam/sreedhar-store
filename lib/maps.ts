@@ -11,6 +11,7 @@ import {
   type RouteSource,
   calculateDeliveryChargeForDistance,
   calculateHaversineDistanceKm,
+  isValidCoords,
   normalizeFeeSlabs,
 } from "@/lib/delivery";
 
@@ -381,10 +382,7 @@ export async function evaluateDeliveryEligibility(params: {
   }
 
   if (
-    typeof params.lat !== "number" ||
-    typeof params.lng !== "number" ||
-    !Number.isFinite(params.lat) ||
-    !Number.isFinite(params.lng)
+    !isValidCoords(params.lat, params.lng)
   ) {
     return {
       eligible: false,
@@ -405,9 +403,12 @@ export async function evaluateDeliveryEligibility(params: {
     };
   }
 
+  const verifiedLat = params.lat as number;
+  const verifiedLng = params.lng as number;
+
   const distanceResult = await calculateRoadDistance(
     { lat: config.storeLatitude, lng: config.storeLongitude },
-    { lat: params.lat, lng: params.lng }
+    { lat: verifiedLat, lng: verifiedLng }
   );
 
   if (!distanceResult.ok) {
@@ -473,4 +474,70 @@ export async function evaluateDeliveryEligibility(params: {
       : `Delivery charge: ₹${charge.toFixed(0)}.`,
     storeLocation,
   };
+}
+
+export interface AddressCoordsInput {
+  id: string;
+  street?: string | null;
+  city?: string | null;
+  state?: string | null;
+  pincode?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  formattedAddress?: string | null;
+}
+
+/**
+ * Returns valid coordinates for a saved address. If missing/invalid, attempts
+ * progressive server-side geocoding and persists the resolved coordinates to DB.
+ */
+export async function resolveAddressCoordinates(
+  address: AddressCoordsInput
+): Promise<{ lat: number; lng: number; formattedAddress: string | null; persisted: boolean } | null> {
+  if (isValidCoords(address.latitude, address.longitude)) {
+    return {
+      lat: address.latitude as number,
+      lng: address.longitude as number,
+      formattedAddress: address.formattedAddress ?? null,
+      persisted: false,
+    };
+  }
+
+  const street = address.street?.trim() || "";
+  const city = address.city?.trim() || "";
+  const state = address.state?.trim() || "";
+  const pincode = address.pincode?.trim() || "";
+
+  const candidateQueries = [
+    [street, city, state, pincode, "India"].filter(Boolean).join(", "),
+    [city, state, pincode, "India"].filter(Boolean).join(", "),
+    [pincode, "India"].filter(Boolean).join(", "),
+    [city, state, "India"].filter(Boolean).join(", "),
+  ].filter((q, idx, arr) => q.length > 5 && arr.indexOf(q) === idx);
+
+  for (const query of candidateQueries) {
+    const results = await geocodeAddressOnServer(query);
+    const match = results.find((r) => isValidCoords(r.lat, r.lng));
+    if (match) {
+      const formattedAddress = address.formattedAddress || match.formattedAddress || null;
+      await prisma.address
+        .update({
+          where: { id: address.id },
+          data: {
+            latitude: match.lat,
+            longitude: match.lng,
+            formattedAddress,
+          },
+        })
+        .catch(() => {});
+      return {
+        lat: match.lat,
+        lng: match.lng,
+        formattedAddress,
+        persisted: true,
+      };
+    }
+  }
+
+  return null;
 }

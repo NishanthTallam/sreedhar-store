@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { evaluateDeliveryEligibility, geocodeAddressOnServer } from "@/lib/maps";
+import { evaluateDeliveryEligibility, resolveAddressCoordinates } from "@/lib/maps";
 import { checkDeliveryRateLimit } from "@/lib/rate-limit";
 
 const checkSchema = z.object({
@@ -36,6 +36,8 @@ export async function POST(req: Request) {
     let { lat, lng } = parsed.data;
     const { addressId, subtotal, fulfillmentType } = parsed.data;
 
+    let resolvedCoords: { lat: number; lng: number; formattedAddress: string | null } | null = null;
+
     // If addressId is provided, verify ownership and read authoritative coords from DB
     if (addressId && fulfillmentType === "DELIVERY") {
       const session = await auth.api.getSession({ headers: await headers() });
@@ -49,33 +51,18 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: "Address not found" }, { status: 404 });
       }
 
-      if (typeof address.latitude === "number" && typeof address.longitude === "number") {
-        lat = address.latitude;
-        lng = address.longitude;
+      const resolved = await resolveAddressCoordinates(address);
+      if (resolved) {
+        lat = resolved.lat;
+        lng = resolved.lng;
+        resolvedCoords = {
+          lat: resolved.lat,
+          lng: resolved.lng,
+          formattedAddress: resolved.formattedAddress,
+        };
       } else {
-        // Attempt server-side geocoding for legacy addresses saved without coordinates
-        const query = [address.street, address.city, address.state, address.pincode, "India"]
-          .filter(Boolean)
-          .join(", ");
-        const results = await geocodeAddressOnServer(query);
-        if (results[0]) {
-          lat = results[0].lat;
-          lng = results[0].lng;
-          // Persist resolved coordinates on the address for faster future checks
-          await prisma.address
-            .update({
-              where: { id: address.id },
-              data: {
-                latitude: lat,
-                longitude: lng,
-                formattedAddress: address.formattedAddress || results[0].formattedAddress,
-              },
-            })
-            .catch(() => {});
-        } else {
-          lat = null;
-          lng = null;
-        }
+        lat = null;
+        lng = null;
       }
     }
 
@@ -104,7 +91,11 @@ export async function POST(req: Request) {
       fulfillmentType,
     });
 
-    return NextResponse.json({ success: true, data: quote });
+    return NextResponse.json({
+      success: true,
+      data: quote,
+      ...(resolvedCoords ? { resolvedCoords, addressId } : {}),
+    });
   } catch (error) {
     console.error("[DELIVERY_CHECK_POST]", error);
     return NextResponse.json(

@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { z } from "zod";
+import { resolveAddressCoordinates } from "@/lib/maps";
+import { isValidCoords } from "@/lib/delivery";
 
 const addressCreateSchema = z.object({
   fullName: z.string().trim().min(1).max(120),
@@ -90,11 +92,26 @@ export async function POST(req: Request) {
       });
     });
 
-    return NextResponse.json({ success: true, data: address }, { status: 201 });
-  } catch (error: any) {
+    // Auto-resolve coordinates if omitted when creating a saved address
+    let savedAddress = address;
+    if (!isValidCoords(address.latitude, address.longitude)) {
+      const resolved = await resolveAddressCoordinates(address).catch(() => null);
+      if (resolved) {
+        savedAddress = {
+          ...address,
+          latitude: resolved.lat,
+          longitude: resolved.lng,
+          formattedAddress: resolved.formattedAddress ?? address.formattedAddress,
+        };
+      }
+    }
+
+    return NextResponse.json({ success: true, data: savedAddress }, { status: 201 });
+  } catch (error: unknown) {
     console.error("[ADDRESS_POST]", error);
+    const message = error instanceof Error ? error.message : "Failed to create address";
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to create address" },
+      { success: false, error: message },
       { status: 500 }
     );
   }

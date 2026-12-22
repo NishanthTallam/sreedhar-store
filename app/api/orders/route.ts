@@ -7,7 +7,7 @@ import { sendMail } from "@/lib/mailer";
 import { generateOrderConfirmationEmail } from "@/emails/order-confirmation";
 import { pusherServer } from "@/lib/pusher";
 import { sendPushToAdmins, sendPushToUser } from "@/lib/push";
-import { evaluateDeliveryEligibility, geocodeAddressOnServer } from "@/lib/maps";
+import { evaluateDeliveryEligibility, resolveAddressCoordinates } from "@/lib/maps";
 
 export async function POST(req: Request) {
   try {
@@ -62,29 +62,10 @@ export async function POST(req: Request) {
         );
       }
 
-      if (typeof address.latitude === "number" && typeof address.longitude === "number") {
-        verifiedLat = address.latitude;
-        verifiedLng = address.longitude;
-      } else {
-        // Attempt server-side geocoding for legacy addresses missing coordinates
-        const query = [address.street, address.city, address.state, address.pincode, "India"]
-          .filter(Boolean)
-          .join(", ");
-        const geoResults = await geocodeAddressOnServer(query);
-        if (geoResults[0]) {
-          verifiedLat = geoResults[0].lat;
-          verifiedLng = geoResults[0].lng;
-          await prisma.address
-            .update({
-              where: { id: address.id },
-              data: {
-                latitude: verifiedLat,
-                longitude: verifiedLng,
-                formattedAddress: address.formattedAddress || geoResults[0].formattedAddress,
-              },
-            })
-            .catch(() => {});
-        }
+      const resolved = await resolveAddressCoordinates(address);
+      if (resolved) {
+        verifiedLat = resolved.lat;
+        verifiedLng = resolved.lng;
       }
     }
 

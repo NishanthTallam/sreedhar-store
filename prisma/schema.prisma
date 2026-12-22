@@ -495,12 +495,18 @@ model Payment {
 }
 
 model ContactEnquiry {
-  id        String   @id @default(cuid())
-  name      String
-  email     String
-  phone     String
-  subject   String
-  message   String
-  status    String   @default("PENDING") // PENDING, RESOLVED
-  createdAt DateTime @default(now())
+  id         String    @id @default(cuid())
+  name       String
+  email      String
+  phone      String
+  subject    String
+  message    String
+  status     String    @default("PENDING") // PENDING, IN_PROGRESS, REPLIED, RESOLVED, CLOSED
+  adminReply String?   @db.Text
+  repliedAt  DateTime?
+  repliedBy  String?
+  createdAt  DateTime  @default(now())
+
+  @@index([status])
+  @@index([createdAt])
 }

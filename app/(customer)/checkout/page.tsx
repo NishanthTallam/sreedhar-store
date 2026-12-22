@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
@@ -13,7 +13,13 @@ import {
 } from "lucide-react";
 import { useCart } from "@/hooks/useCart";
 import { useLocation } from "@/components/providers/LocationProvider";
-import { buildNavigationUrl, type DeliveryQuote, type PublicDeliveryConfig } from "@/lib/delivery";
+import {
+  buildNavigationUrl,
+  calculateDeliveryChargeForDistance,
+  isValidCoords,
+  type DeliveryQuote,
+  type PublicDeliveryConfig,
+} from "@/lib/delivery";
 
 const AddressMapPicker = dynamic(
   () => import("@/components/maps/AddressMapPicker").then((mod) => mod.AddressMapPicker),
@@ -27,18 +33,129 @@ const AddressMapPicker = dynamic(
   }
 );
 
+interface CheckoutAddress {
+  id: string;
+  fullName: string;
+  mobile: string;
+  houseNo: string;
+  street: string;
+  landmark?: string | null;
+  city: string;
+  state: string;
+  pincode: string;
+  type: "HOME" | "WORK" | "OTHER";
+  latitude: number | null;
+  longitude: number | null;
+  formattedAddress?: string | null;
+  isDefault: boolean;
+  verifiedDistanceKm?: number | null;
+  verifiedDurationMin?: number | null;
+  verifiedEligible?: boolean;
+}
+
+interface CachedAddressVerification {
+  quote: DeliveryQuote;
+  addressSig: string;
+  configSig: string;
+  lat: number | null;
+  lng: number | null;
+  verifiedAt: number;
+}
+
+interface PersistedCheckoutState {
+  selectedAddressId?: string;
+  verifications?: Record<string, CachedAddressVerification>;
+}
+
+const CHECKOUT_STATE_KEY = "sreedhar_checkout_verification_v1";
+const VERIFICATION_TTL_MS = 30 * 60 * 1000; // 30 minutes
+
+function getConfigSignature(config: PublicDeliveryConfig): string {
+  return [
+    config.storeLatitude.toFixed(5),
+    config.storeLongitude.toFixed(5),
+    config.maxDeliveryDistanceKm,
+    config.homeDeliveryEnabled ? 1 : 0,
+    config.storePickupEnabled ? 1 : 0,
+    config.deliveryChargeFlat,
+    config.baseDeliveryDistanceKm,
+    config.extraChargePerKm,
+    config.freeDeliveryAbove,
+    JSON.stringify(config.deliveryFeeSlabs || []),
+  ].join("|");
+}
+
+function getAddressSignature(addr: Pick<CheckoutAddress, "latitude" | "longitude" | "street" | "city" | "state" | "pincode">): string {
+  const lat = isValidCoords(addr.latitude, addr.longitude) ? addr.latitude.toFixed(5) : "none";
+  const lng = isValidCoords(addr.latitude, addr.longitude) ? (addr.longitude as number).toFixed(5) : "none";
+  return [
+    lat,
+    lng,
+    (addr.street || "").trim().toLowerCase(),
+    (addr.city || "").trim().toLowerCase(),
+    (addr.state || "").trim().toLowerCase(),
+    (addr.pincode || "").trim().toLowerCase(),
+  ].join("|");
+}
+
+function readPersistedState(): PersistedCheckoutState {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = sessionStorage.getItem(CHECKOUT_STATE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as PersistedCheckoutState;
+    if (!parsed || typeof parsed !== "object") return {};
+    return parsed;
+  } catch {
+    return {};
+  }
+}
+
+function writePersistedState(state: PersistedCheckoutState) {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(CHECKOUT_STATE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function applySubtotalToQuote(
+  quote: DeliveryQuote,
+  subtotal: number,
+  config: PublicDeliveryConfig | null
+): DeliveryQuote {
+  if (!config || quote.fulfillmentType !== "DELIVERY" || !quote.eligible || quote.distanceKm === null) {
+    return quote;
+  }
+  const { charge, freeDeliveryApplied, amountForFreeDelivery } =
+    calculateDeliveryChargeForDistance(quote.distanceKm, subtotal, config);
+  return {
+    ...quote,
+    deliveryCharge: charge,
+    freeDeliveryApplied,
+    amountForFreeDelivery,
+    freeDeliveryAbove: config.freeDeliveryAbove,
+    message: freeDeliveryApplied
+      ? "Free delivery applied."
+      : `Delivery charge: ₹${charge.toFixed(0)}.`,
+  };
+}
+
 export default function CheckoutPage() {
   const router = useRouter();
   const { cartData: cart, isLoading: isCartLoading } = useCart();
   const {
     fulfillmentType: globalMode,
+    location: globalLocation,
+    quote: globalQuote,
     setFulfillmentType: setGlobalMode,
     setLocation: setGlobalLocation,
     refreshConfig,
   } = useLocation();
 
-  const [profile, setProfile] = useState<any>(null);
-  const [addresses, setAddresses] = useState<any[]>([]);
+  const [profile, setProfile] = useState<{ name: string; email: string; phone?: string | null } | null>(null);
+  const [addresses, setAddresses] = useState<CheckoutAddress[]>([]);
   const [deliveryConfig, setDeliveryConfig] = useState<PublicDeliveryConfig | null>(null);
   const [fulfillmentType, setFulfillmentType] = useState<"DELIVERY" | "PICKUP">("DELIVERY");
   const [selectedAddressId, setSelectedAddressId] = useState<string>("");
@@ -48,7 +165,7 @@ export default function CheckoutPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSavingAddress, setIsSavingAddress] = useState(false);
   const [showMapPicker, setShowMapPicker] = useState(false);
-  const [editingAddress, setEditingAddress] = useState<any | null>(null);
+  const [editingAddress, setEditingAddress] = useState<CheckoutAddress | null>(null);
   const [editForm, setEditForm] = useState({
     fullName: "",
     mobile: "",
@@ -66,44 +183,428 @@ export default function CheckoutPage() {
   const [showEditMap, setShowEditMap] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
 
-  const fetchCheckoutData = useCallback(
-    async (selectId?: string) => {
-      setIsLoading(true);
+  const verificationsRef = useRef<Record<string, CachedAddressVerification>>({});
+  const checkSeqRef = useRef(0);
+  const deliveryConfigRef = useRef<PublicDeliveryConfig | null>(null);
+  const subtotalRef = useRef(0);
+
+  const subtotal = useMemo(
+    () =>
+      cart?.items?.reduce(
+        (acc: number, item: { variant: { price: string | number }; quantity: number }) =>
+          acc + Number(item.variant.price) * item.quantity,
+        0
+      ) ?? 0,
+    [cart]
+  );
+
+  useEffect(() => {
+    deliveryConfigRef.current = deliveryConfig;
+  }, [deliveryConfig]);
+
+  useEffect(() => {
+    subtotalRef.current = subtotal;
+  }, [subtotal]);
+
+  const persistCheckoutState = useCallback((nextSelectedId?: string) => {
+    writePersistedState({
+      selectedAddressId: nextSelectedId ?? selectedAddressId,
+      verifications: verificationsRef.current,
+    });
+  }, [selectedAddressId]);
+
+  const saveVerification = useCallback(
+    (
+      addr: CheckoutAddress,
+      quote: DeliveryQuote,
+      config: PublicDeliveryConfig | null,
+      resolvedCoords?: { lat: number; lng: number; formattedAddress?: string | null } | null
+    ) => {
+      if (!config) return;
+      const lat = resolvedCoords ? resolvedCoords.lat : isValidCoords(addr.latitude, addr.longitude) ? addr.latitude : null;
+      const lng = resolvedCoords ? resolvedCoords.lng : isValidCoords(addr.latitude, addr.longitude) ? (addr.longitude as number) : null;
+      const updatedAddr: CheckoutAddress = {
+        ...addr,
+        latitude: lat,
+        longitude: lng,
+        formattedAddress: resolvedCoords?.formattedAddress ?? addr.formattedAddress,
+        verifiedDistanceKm: quote.distanceKm,
+        verifiedDurationMin: quote.durationMin,
+        verifiedEligible: quote.eligible,
+      };
+      verificationsRef.current[addr.id] = {
+        quote,
+        addressSig: getAddressSignature(updatedAddr),
+        configSig: getConfigSignature(config),
+        lat,
+        lng,
+        verifiedAt: Date.now(),
+      };
+      writePersistedState({
+        selectedAddressId: addr.id,
+        verifications: verificationsRef.current,
+      });
+    },
+    []
+  );
+
+  const getCachedVerification = useCallback(
+    (addr: CheckoutAddress, config: PublicDeliveryConfig | null): CachedAddressVerification | null => {
+      if (!config) return null;
+      const entry = verificationsRef.current[addr.id];
+      if (!entry) return null;
+      if (Date.now() - entry.verifiedAt > VERIFICATION_TTL_MS) return null;
+      if (entry.configSig !== getConfigSignature(config)) return null;
+      if (entry.addressSig !== getAddressSignature(addr)) return null;
+      return entry;
+    },
+    []
+  );
+
+  const attachVerifiedMeta = useCallback(
+    (list: CheckoutAddress[], config: PublicDeliveryConfig | null): CheckoutAddress[] => {
+      if (!config) return list;
+      return list.map((addr) => {
+        const entry = getCachedVerification(addr, config);
+        if (!entry) return addr;
+        return {
+          ...addr,
+          latitude: entry.lat ?? addr.latitude,
+          longitude: entry.lng ?? addr.longitude,
+          verifiedDistanceKm: entry.quote.distanceKm,
+          verifiedDurationMin: entry.quote.durationMin,
+          verifiedEligible: entry.quote.eligible,
+        };
+      });
+    },
+    [getCachedVerification]
+  );
+
+  const verifyAddressWithServer = useCallback(
+    async (
+      addr: CheckoutAddress,
+      config: PublicDeliveryConfig | null,
+      options?: { silent?: boolean; force?: boolean }
+    ) => {
+      const targetConfig = config ?? deliveryConfigRef.current;
+      const currentSubtotal = subtotalRef.current;
+
+      // Check cache first unless forced
+      if (!options?.force && targetConfig) {
+        const cached = getCachedVerification(addr, targetConfig);
+        if (cached) {
+          const adjustedQuote = applySubtotalToQuote(cached.quote, currentSubtotal, targetConfig);
+          setDeliveryQuote(adjustedQuote);
+          setCheckingDelivery(false);
+          if (isValidCoords(cached.lat, cached.lng)) {
+            setGlobalLocation(
+              {
+                label: addr.city || addr.pincode || addr.type,
+                formattedAddress:
+                  addr.formattedAddress ||
+                  [addr.houseNo, addr.street, addr.city, addr.state, addr.pincode]
+                    .filter(Boolean)
+                    .join(", "),
+                street: addr.street,
+                city: addr.city,
+                state: addr.state,
+                pincode: addr.pincode,
+                lat: cached.lat,
+                lng: cached.lng as number,
+                addressId: addr.id,
+                source: "saved",
+              },
+              adjustedQuote
+            );
+          }
+          return adjustedQuote;
+        }
+      }
+
+      const seq = ++checkSeqRef.current;
+      if (!options?.silent) {
+        setCheckingDelivery(true);
+      }
+
       try {
-        const res = await fetch("/api/checkout/init");
-        if (res.ok) {
-          const json = await res.json();
-          setProfile(json.data.user);
-          setAddresses(json.data.addresses || []);
-          const cfg: PublicDeliveryConfig | undefined = json.data.deliveryConfig;
-          if (cfg) {
-            setDeliveryConfig(cfg);
-            if (!cfg.homeDeliveryEnabled && cfg.storePickupEnabled) {
-              setFulfillmentType("PICKUP");
-            } else if (!cfg.storePickupEnabled && cfg.homeDeliveryEnabled) {
-              setFulfillmentType("DELIVERY");
+        const res = await fetch("/api/delivery/check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            addressId: addr.id,
+            subtotal: currentSubtotal,
+            fulfillmentType: "DELIVERY",
+          }),
+        });
+        const json = await res.json();
+        if (seq !== checkSeqRef.current) return null;
+
+        if (res.ok && json.success && json.data) {
+          const quote = json.data as DeliveryQuote;
+          const resolvedCoords = json.resolvedCoords as
+            | { lat: number; lng: number; formattedAddress?: string | null }
+            | undefined;
+
+          if (resolvedCoords && isValidCoords(resolvedCoords.lat, resolvedCoords.lng)) {
+            setAddresses((prev) =>
+              prev.map((item) =>
+                item.id === addr.id
+                  ? {
+                      ...item,
+                      latitude: resolvedCoords.lat,
+                      longitude: resolvedCoords.lng,
+                      formattedAddress:
+                        resolvedCoords.formattedAddress ?? item.formattedAddress,
+                      verifiedDistanceKm: quote.distanceKm,
+                      verifiedDurationMin: quote.durationMin,
+                      verifiedEligible: quote.eligible,
+                    }
+                  : item
+              )
+            );
+          } else {
+            setAddresses((prev) =>
+              prev.map((item) =>
+                item.id === addr.id
+                  ? {
+                      ...item,
+                      verifiedDistanceKm: quote.distanceKm,
+                      verifiedDurationMin: quote.durationMin,
+                      verifiedEligible: quote.eligible,
+                    }
+                  : item
+              )
+            );
+          }
+
+          if (targetConfig) {
+            saveVerification(addr, quote, targetConfig, resolvedCoords);
+          }
+
+          setDeliveryQuote(quote);
+
+          const finalLat = resolvedCoords?.lat ?? addr.latitude;
+          const finalLng = resolvedCoords?.lng ?? addr.longitude;
+          if (isValidCoords(finalLat, finalLng)) {
+            setGlobalLocation(
+              {
+                label: addr.city || addr.pincode || addr.type,
+                formattedAddress:
+                  resolvedCoords?.formattedAddress ||
+                  addr.formattedAddress ||
+                  [addr.houseNo, addr.street, addr.city, addr.state, addr.pincode]
+                    .filter(Boolean)
+                    .join(", "),
+                street: addr.street,
+                city: addr.city,
+                state: addr.state,
+                pincode: addr.pincode,
+                lat: finalLat,
+                lng: finalLng as number,
+                addressId: addr.id,
+                source: "saved",
+              },
+              quote
+            );
+          }
+
+          return quote;
+        }
+        return null;
+      } catch (err) {
+        console.error("Delivery check error:", err);
+        return null;
+      } finally {
+        if (seq === checkSeqRef.current) {
+          setCheckingDelivery(false);
+        }
+      }
+    },
+    [getCachedVerification, saveVerification, setGlobalLocation]
+  );
+
+  const fetchCheckoutData = useCallback(
+    async (selectId?: string, opts?: { silent?: boolean }) => {
+      if (!opts?.silent) {
+        setIsLoading(true);
+      }
+      try {
+        const persisted = readPersistedState();
+        if (persisted.verifications) {
+          verificationsRef.current = { ...persisted.verifications, ...verificationsRef.current };
+        }
+        const preferredId = selectId || persisted.selectedAddressId || "";
+        const initUrl = preferredId
+          ? `/api/checkout/init?addressId=${encodeURIComponent(preferredId)}`
+          : "/api/checkout/init";
+
+        const res = await fetch(initUrl);
+        if (!res.ok) return;
+
+        const json = await res.json();
+        const data = json.data as {
+          user: { name: string; email: string; phone?: string | null } | null;
+          addresses: CheckoutAddress[];
+          deliveryConfig: PublicDeliveryConfig;
+          initialAddressId: string | null;
+          initialDeliveryQuote: DeliveryQuote | null;
+          cartSubtotal?: number;
+        };
+
+        setProfile(data.user);
+        const cfg = data.deliveryConfig;
+        setDeliveryConfig(cfg);
+        deliveryConfigRef.current = cfg;
+
+        let resolvedMode: "DELIVERY" | "PICKUP" = globalMode;
+        if (!cfg.homeDeliveryEnabled && cfg.storePickupEnabled) {
+          resolvedMode = "PICKUP";
+        } else if (!cfg.storePickupEnabled && cfg.homeDeliveryEnabled) {
+          resolvedMode = "DELIVERY";
+        }
+        setFulfillmentType(resolvedMode);
+
+        const rawList = data.addresses || [];
+        const hydratedList = attachVerifiedMeta(rawList, cfg);
+        setAddresses(hydratedList);
+
+        const nextSelectedId =
+          (selectId && hydratedList.some((a) => a.id === selectId) ? selectId : undefined) ||
+          (data.initialAddressId && hydratedList.some((a) => a.id === data.initialAddressId)
+            ? data.initialAddressId
+            : undefined) ||
+          hydratedList[0]?.id ||
+          "";
+
+        setSelectedAddressId(nextSelectedId);
+
+        const activeAddr = hydratedList.find((a) => a.id === nextSelectedId);
+
+        // Hydrate server-verified initial quote if available and store in cache
+        if (activeAddr && resolvedMode === "DELIVERY") {
+          const effectiveSubtotal = subtotalRef.current || data.cartSubtotal || 0;
+          if (data.initialDeliveryQuote && data.initialAddressId === activeAddr.id) {
+            const adjusted = applySubtotalToQuote(
+              data.initialDeliveryQuote,
+              effectiveSubtotal,
+              cfg
+            );
+            saveVerification(activeAddr, adjusted, cfg);
+            setDeliveryQuote(adjusted);
+            setAddresses((prev) =>
+              prev.map((a) =>
+                a.id === activeAddr.id
+                  ? {
+                      ...a,
+                      verifiedDistanceKm: adjusted.distanceKm,
+                      verifiedDurationMin: adjusted.durationMin,
+                      verifiedEligible: adjusted.eligible,
+                    }
+                  : a
+              )
+            );
+            if (isValidCoords(activeAddr.latitude, activeAddr.longitude)) {
+              setGlobalLocation(
+                {
+                  label: activeAddr.city || activeAddr.pincode || activeAddr.type,
+                  formattedAddress:
+                    activeAddr.formattedAddress ||
+                    [
+                      activeAddr.houseNo,
+                      activeAddr.street,
+                      activeAddr.city,
+                      activeAddr.state,
+                      activeAddr.pincode,
+                    ]
+                      .filter(Boolean)
+                      .join(", "),
+                  street: activeAddr.street,
+                  city: activeAddr.city,
+                  state: activeAddr.state,
+                  pincode: activeAddr.pincode,
+                  lat: activeAddr.latitude,
+                  lng: activeAddr.longitude as number,
+                  addressId: activeAddr.id,
+                  source: "saved",
+                },
+                adjusted
+              );
+            }
+          } else {
+            // Reuse cached verification or global verified quote if it matches this address
+            const cached = getCachedVerification(activeAddr, cfg);
+            if (cached) {
+              setDeliveryQuote(applySubtotalToQuote(cached.quote, effectiveSubtotal, cfg));
+            } else if (
+              globalQuote &&
+              globalLocation?.addressId === activeAddr.id &&
+              isValidCoords(activeAddr.latitude, activeAddr.longitude) &&
+              Math.abs(globalLocation.lat - activeAddr.latitude) < 0.0001 &&
+              Math.abs(globalLocation.lng - (activeAddr.longitude as number)) < 0.0001
+            ) {
+              const adjusted = applySubtotalToQuote(globalQuote, effectiveSubtotal, cfg);
+              saveVerification(activeAddr, adjusted, cfg);
+              setDeliveryQuote(adjusted);
             } else {
-              setFulfillmentType(globalMode);
+              // Auto-verify saved address (resolving coordinates server-side if needed)
+              void verifyAddressWithServer(activeAddr, cfg);
             }
           }
-          if (selectId) {
-            setSelectedAddressId(selectId);
-          } else if (json.data.addresses?.length > 0) {
-            setSelectedAddressId((prev) => prev || json.data.addresses[0].id);
-          }
+        } else if (resolvedMode === "PICKUP") {
+          setDeliveryQuote({
+            eligible: cfg.storePickupEnabled,
+            fulfillmentType: "PICKUP",
+            homeDeliveryEnabled: cfg.homeDeliveryEnabled,
+            storePickupEnabled: cfg.storePickupEnabled,
+            distanceKm: 0,
+            durationMin: null,
+            maxDistanceKm: cfg.maxDeliveryDistanceKm,
+            deliveryCharge: 0,
+            freeDeliveryApplied: true,
+            freeDeliveryAbove: cfg.freeDeliveryAbove,
+            amountForFreeDelivery: 0,
+            routeSource: "PICKUP",
+            message: cfg.storePickupEnabled
+              ? `Free store pickup available at ${cfg.storeAddress}.`
+              : "Store pickup is currently disabled.",
+            storeLocation: {
+              name: cfg.storeName,
+              address: cfg.storeAddress,
+              lat: cfg.storeLatitude,
+              lng: cfg.storeLongitude,
+            },
+          });
         }
       } catch (err) {
         console.error(err);
       } finally {
-        setIsLoading(false);
+        if (!opts?.silent) {
+          setIsLoading(false);
+        }
       }
     },
-    [globalMode]
+    [
+      attachVerifiedMeta,
+      getCachedVerification,
+      globalLocation,
+      globalMode,
+      globalQuote,
+      saveVerification,
+      setGlobalLocation,
+      verifyAddressWithServer,
+    ]
   );
 
   useEffect(() => {
-    fetchCheckoutData();
-    refreshConfig();
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      void fetchCheckoutData();
+      void refreshConfig();
+    });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -113,79 +614,103 @@ export default function CheckoutPage() {
     }
   }, [cart, isCartLoading, router]);
 
-  const subtotal =
-    cart?.items?.reduce(
-      (acc: number, item: any) => acc + Number(item.variant.price) * item.quantity,
-      0
-    ) ?? 0;
-
-  // Revalidate delivery eligibility server-side whenever address, mode, or subtotal changes
-  useEffect(() => {
-    if (isLoading || isCartLoading || !cart) return;
-
-    if (fulfillmentType === "DELIVERY" && !selectedAddressId) {
-      setDeliveryQuote(null);
-      return;
+  // Derive subtotal-adjusted quote without triggering extra effect renders
+  const effectiveDeliveryQuote = useMemo(() => {
+    if (!deliveryQuote || !deliveryConfig || fulfillmentType !== "DELIVERY") {
+      return deliveryQuote;
     }
-
-    let cancelled = false;
-    setCheckingDelivery(true);
-    setOrderError(null);
-
-    fetch("/api/delivery/check", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        addressId: fulfillmentType === "DELIVERY" ? selectedAddressId : undefined,
-        subtotal,
-        fulfillmentType,
-      }),
-    })
-      .then((res) => res.json())
-      .then((json) => {
-        if (!cancelled && json.success) {
-          setDeliveryQuote(json.data as DeliveryQuote);
-        }
-      })
-      .catch((err) => {
-        console.error("Delivery check error:", err);
-      })
-      .finally(() => {
-        if (!cancelled) setCheckingDelivery(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedAddressId, fulfillmentType, subtotal, isLoading, isCartLoading, cart]);
+    return applySubtotalToQuote(deliveryQuote, subtotal, deliveryConfig);
+  }, [deliveryQuote, deliveryConfig, fulfillmentType, subtotal]);
 
   const handleModeChange = (mode: "DELIVERY" | "PICKUP") => {
     setFulfillmentType(mode);
     setGlobalMode(mode);
     setOrderError(null);
+
+    if (mode === "PICKUP") {
+      if (deliveryConfig) {
+        setDeliveryQuote({
+          eligible: deliveryConfig.storePickupEnabled,
+          fulfillmentType: "PICKUP",
+          homeDeliveryEnabled: deliveryConfig.homeDeliveryEnabled,
+          storePickupEnabled: deliveryConfig.storePickupEnabled,
+          distanceKm: 0,
+          durationMin: null,
+          maxDistanceKm: deliveryConfig.maxDeliveryDistanceKm,
+          deliveryCharge: 0,
+          freeDeliveryApplied: true,
+          freeDeliveryAbove: deliveryConfig.freeDeliveryAbove,
+          amountForFreeDelivery: 0,
+          routeSource: "PICKUP",
+          message: deliveryConfig.storePickupEnabled
+            ? `Free store pickup available at ${deliveryConfig.storeAddress}.`
+            : "Store pickup is currently disabled.",
+          storeLocation: {
+            name: deliveryConfig.storeName,
+            address: deliveryConfig.storeAddress,
+            lat: deliveryConfig.storeLatitude,
+            lng: deliveryConfig.storeLongitude,
+          },
+        });
+      }
+      return;
+    }
+
+    // Switching back to DELIVERY: restore cached verification for selected address immediately
+    const addr = addresses.find((a) => a.id === selectedAddressId);
+    if (addr) {
+      const cached = getCachedVerification(addr, deliveryConfig);
+      if (cached) {
+        setDeliveryQuote(applySubtotalToQuote(cached.quote, subtotal, deliveryConfig));
+      } else {
+        setDeliveryQuote(null);
+        void verifyAddressWithServer(addr, deliveryConfig);
+      }
+    } else {
+      setDeliveryQuote(null);
+    }
   };
 
-  const handleSelectAddress = (addr: any) => {
+  const handleSelectAddress = (addr: CheckoutAddress) => {
     setSelectedAddressId(addr.id);
     setOrderError(null);
-    if (typeof addr.latitude === "number" && typeof addr.longitude === "number") {
-      setGlobalLocation({
-        label: addr.city || addr.pincode || addr.type,
-        formattedAddress:
-          addr.formattedAddress ||
-          [addr.houseNo, addr.street, addr.city, addr.state, addr.pincode]
-            .filter(Boolean)
-            .join(", "),
-        street: addr.street,
-        city: addr.city,
-        state: addr.state,
-        pincode: addr.pincode,
-        lat: addr.latitude,
-        lng: addr.longitude,
-        addressId: addr.id,
-        source: "saved",
-      });
+    persistCheckoutState(addr.id);
+
+    if (fulfillmentType !== "DELIVERY") return;
+
+    // Immediately reuse cached verification for this address if still valid
+    const cached = getCachedVerification(addr, deliveryConfig);
+    if (cached) {
+      const adjusted = applySubtotalToQuote(cached.quote, subtotal, deliveryConfig);
+      setDeliveryQuote(adjusted);
+      setCheckingDelivery(false);
+      if (isValidCoords(cached.lat, cached.lng)) {
+        setGlobalLocation(
+          {
+            label: addr.city || addr.pincode || addr.type,
+            formattedAddress:
+              addr.formattedAddress ||
+              [addr.houseNo, addr.street, addr.city, addr.state, addr.pincode]
+                .filter(Boolean)
+                .join(", "),
+            street: addr.street,
+            city: addr.city,
+            state: addr.state,
+            pincode: addr.pincode,
+            lat: cached.lat,
+            lng: cached.lng as number,
+            addressId: addr.id,
+            source: "saved",
+          },
+          adjusted
+        );
+      }
+      return;
     }
+
+    // Otherwise auto-verify with server (no map warning unless server says coords missing/invalid)
+    setDeliveryQuote(null);
+    void verifyAddressWithServer(addr, deliveryConfig);
   };
 
   const handlePlaceOrder = async () => {
@@ -193,8 +718,8 @@ export default function CheckoutPage() {
       setOrderError("Please select a delivery address.");
       return;
     }
-    if (deliveryQuote && !deliveryQuote.eligible) {
-      setOrderError(deliveryQuote.message);
+    if (effectiveDeliveryQuote && !effectiveDeliveryQuote.eligible) {
+      setOrderError(effectiveDeliveryQuote.message);
       return;
     }
 
@@ -205,7 +730,8 @@ export default function CheckoutPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          addressId: fulfillmentType === "DELIVERY" ? selectedAddressId : selectedAddressId || undefined,
+          addressId:
+            fulfillmentType === "DELIVERY" ? selectedAddressId : selectedAddressId || undefined,
           fulfillmentType,
           paymentMethod: "COD",
         }),
@@ -218,7 +744,12 @@ export default function CheckoutPage() {
       } else {
         setOrderError(json.error || "Failed to place order");
         if (json.deliveryQuote) {
-          setDeliveryQuote(json.deliveryQuote);
+          const rejectedQuote = json.deliveryQuote as DeliveryQuote;
+          setDeliveryQuote(rejectedQuote);
+          const activeAddr = addresses.find((a) => a.id === selectedAddressId);
+          if (activeAddr && deliveryConfig) {
+            saveVerification(activeAddr, rejectedQuote, deliveryConfig);
+          }
         }
       }
     } catch (err) {
@@ -229,7 +760,7 @@ export default function CheckoutPage() {
     }
   };
 
-  const startEditAddress = (addr: any) => {
+  const startEditAddress = (addr: CheckoutAddress, openMap = false) => {
     setEditingAddress(addr);
     setEditForm({
       fullName: addr.fullName || "",
@@ -240,12 +771,12 @@ export default function CheckoutPage() {
       city: addr.city || "",
       state: addr.state || "",
       pincode: addr.pincode || "",
-      type: (addr.type as "HOME" | "WORK" | "OTHER") || "HOME",
-      latitude: typeof addr.latitude === "number" ? addr.latitude : null,
-      longitude: typeof addr.longitude === "number" ? addr.longitude : null,
+      type: addr.type || "HOME",
+      latitude: isValidCoords(addr.latitude, addr.longitude) ? addr.latitude : null,
+      longitude: isValidCoords(addr.latitude, addr.longitude) ? (addr.longitude as number) : null,
       formattedAddress: addr.formattedAddress || "",
     });
-    setShowEditMap(false);
+    setShowEditMap(openMap);
     setShowMapPicker(false);
     setOrderError(null);
   };
@@ -261,6 +792,7 @@ export default function CheckoutPage() {
     setIsSavingAddress(true);
     setOrderError(null);
     try {
+      const prevAddr = editingAddress;
       const res = await fetch(`/api/addresses/${editingAddress.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -281,44 +813,38 @@ export default function CheckoutPage() {
       });
       const json = await res.json();
       if (res.ok && json.data) {
-        const updatedId = editingAddress.id;
-        const updatedLat = editForm.latitude;
-        const updatedLng = editForm.longitude;
+        const updatedAddr = json.data as CheckoutAddress;
+        const locationChanged =
+          getAddressSignature(prevAddr) !== getAddressSignature(updatedAddr);
+
         setEditingAddress(null);
         setShowEditMap(false);
-        await fetchCheckoutData(updatedId);
-        // Trigger fresh server delivery verification for updated coordinates
-        if (updatedLat !== null && updatedLng !== null) {
-          setGlobalLocation({
-            label: editForm.city || editForm.pincode || editForm.type,
-            formattedAddress:
-              editForm.formattedAddress ||
-              [editForm.houseNo, editForm.street, editForm.city, editForm.state, editForm.pincode]
-                .filter(Boolean)
-                .join(", "),
-            street: editForm.street,
-            city: editForm.city,
-            state: editForm.state,
-            pincode: editForm.pincode,
-            lat: updatedLat,
-            lng: updatedLng,
-            addressId: updatedId,
-            source: "saved",
+        setSelectedAddressId(updatedAddr.id);
+        setAddresses((prev) =>
+          prev.map((a) =>
+            a.id === updatedAddr.id
+              ? locationChanged
+                ? updatedAddr
+                : {
+                    ...updatedAddr,
+                    verifiedDistanceKm: a.verifiedDistanceKm,
+                    verifiedDurationMin: a.verifiedDurationMin,
+                    verifiedEligible: a.verifiedEligible,
+                  }
+              : a
+          )
+        );
+
+        if (locationChanged) {
+          delete verificationsRef.current[updatedAddr.id];
+          writePersistedState({
+            selectedAddressId: updatedAddr.id,
+            verifications: verificationsRef.current,
           });
-        }
-        // Re-run checkout eligibility check immediately
-        const checkRes = await fetch("/api/delivery/check", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            addressId: updatedId,
-            subtotal,
-            fulfillmentType: "DELIVERY",
-          }),
-        });
-        const checkJson = await checkRes.json();
-        if (checkRes.ok && checkJson.success) {
-          setDeliveryQuote(checkJson.data as DeliveryQuote);
+          setDeliveryQuote(null);
+          await verifyAddressWithServer(updatedAddr, deliveryConfig, { force: true });
+        } else {
+          persistCheckoutState(updatedAddr.id);
         }
       } else {
         setOrderError(json.error || "Failed to update address");
@@ -331,7 +857,15 @@ export default function CheckoutPage() {
     }
   };
 
-  const handleAddressSelect = async (addressData: any) => {
+  const handleAddressSelect = async (addressData: {
+    street?: string;
+    formattedAddress: string;
+    city?: string;
+    state?: string;
+    pincode?: string;
+    latitude: number;
+    longitude: number;
+  }) => {
     setIsSavingAddress(true);
     setOrderError(null);
     try {
@@ -355,20 +889,13 @@ export default function CheckoutPage() {
 
       const json = await res.json();
       if (res.ok && json.data?.id) {
+        const newAddr = json.data as CheckoutAddress;
         setShowMapPicker(false);
-        await fetchCheckoutData(json.data.id);
-        setGlobalLocation({
-          label: addressData.city || addressData.pincode || "Saved Address",
-          formattedAddress: addressData.formattedAddress,
-          street: addressData.street,
-          city: addressData.city,
-          state: addressData.state,
-          pincode: addressData.pincode,
-          lat: addressData.latitude,
-          lng: addressData.longitude,
-          addressId: json.data.id,
-          source: "map",
-        });
+        setAddresses((prev) => [newAddr, ...prev.filter((a) => a.id !== newAddr.id)]);
+        setSelectedAddressId(newAddr.id);
+        persistCheckoutState(newAddr.id);
+        setDeliveryQuote(null);
+        await verifyAddressWithServer(newAddr, deliveryConfig, { force: true });
       } else {
         setOrderError(json.error || "Failed to save address");
       }
@@ -386,13 +913,14 @@ export default function CheckoutPage() {
 
   const homeEnabled = deliveryConfig?.homeDeliveryEnabled ?? true;
   const pickupEnabled = deliveryConfig?.storePickupEnabled ?? true;
+  const selectedAddress = addresses.find((a) => a.id === selectedAddressId) ?? null;
 
-  // Use server-verified delivery charge from quote
+  // Use server-verified delivery charge from quote (adjusted immediately for subtotal changes)
   const deliveryCharge =
     fulfillmentType === "PICKUP"
       ? 0
-      : deliveryQuote?.eligible
-        ? deliveryQuote.deliveryCharge
+      : effectiveDeliveryQuote?.eligible
+        ? effectiveDeliveryQuote.deliveryCharge
         : 0;
 
   // Coupon calculation preview (authoritatively recomputed on server during order creation)
@@ -414,8 +942,8 @@ export default function CheckoutPage() {
     !placingOrder &&
     !checkingDelivery &&
     (fulfillmentType === "PICKUP"
-      ? pickupEnabled && (deliveryQuote?.eligible ?? true)
-      : homeEnabled && Boolean(selectedAddressId) && Boolean(deliveryQuote?.eligible));
+      ? pickupEnabled && (effectiveDeliveryQuote?.eligible ?? true)
+      : homeEnabled && Boolean(selectedAddressId) && Boolean(effectiveDeliveryQuote?.eligible));
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
@@ -775,40 +1303,52 @@ export default function CheckoutPage() {
                   })
                 )}
 
-                {/* Show alert only when delivery is unavailable / out of range */}
-                {selectedAddressId && (checkingDelivery || (deliveryQuote && !deliveryQuote.eligible)) && (
+                {/* Show alert only when verifying or delivery is genuinely unavailable / missing coords */}
+                {selectedAddressId && (checkingDelivery || (effectiveDeliveryQuote && !effectiveDeliveryQuote.eligible)) && (
                   <div className="pt-1">
                     {checkingDelivery ? (
                       <div className="flex items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-600">
                         <Loader2 className="h-4 w-4 animate-spin text-brand-600" />
                         Verifying road distance and delivery eligibility...
                       </div>
-                    ) : deliveryQuote && !deliveryQuote.eligible ? (
+                    ) : effectiveDeliveryQuote && !effectiveDeliveryQuote.eligible ? (
                       <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
                         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
                         <div className="flex-1 space-y-1">
-                          <p className="font-medium">{deliveryQuote.message}</p>
-                          {deliveryQuote.distanceKm !== null && (
+                          <p className="font-medium">{effectiveDeliveryQuote.message}</p>
+                          {effectiveDeliveryQuote.distanceKm !== null && (
                             <p className="text-xs opacity-80">
-                              Distance: {deliveryQuote.distanceKm.toFixed(1)} km
-                              {deliveryQuote.durationMin
-                                ? ` · ~${deliveryQuote.durationMin} min`
+                              Distance: {effectiveDeliveryQuote.distanceKm.toFixed(1)} km
+                              {effectiveDeliveryQuote.durationMin
+                                ? ` · ~${effectiveDeliveryQuote.durationMin} min`
                                 : ""}
-                              {deliveryQuote.routeSource === "HAVERSINE_ESTIMATE"
+                              {effectiveDeliveryQuote.routeSource === "HAVERSINE_ESTIMATE"
                                 ? " (estimated)"
                                 : ""}
                             </p>
                           )}
-                          {pickupEnabled && (
-                            <button
-                              type="button"
-                              onClick={() => handleModeChange("PICKUP")}
-                              className="mt-1 inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-300 hover:bg-brand-50"
-                            >
-                              <Store className="h-3.5 w-3.5" />
-                              Switch to Free Store Pickup
-                            </button>
-                          )}
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {effectiveDeliveryQuote.errorCode === "MISSING_COORDINATES" && selectedAddress && (
+                              <button
+                                type="button"
+                                onClick={() => startEditAddress(selectedAddress, true)}
+                                className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-300 hover:bg-brand-50"
+                              >
+                                <MapPin className="h-3.5 w-3.5" />
+                                Pin Location on Map
+                              </button>
+                            )}
+                            {pickupEnabled && (
+                              <button
+                                type="button"
+                                onClick={() => handleModeChange("PICKUP")}
+                                className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-300 hover:bg-brand-50"
+                              >
+                                <Store className="h-3.5 w-3.5" />
+                                Switch to Free Store Pickup
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     ) : null}
@@ -877,16 +1417,22 @@ export default function CheckoutPage() {
             </h2>
 
             <div className="mb-5 space-y-2.5">
-              {cart.items.map((item: any) => (
-                <div key={item.id} className="flex justify-between gap-2 text-sm">
-                  <span className="text-neutral-600">
-                    {item.quantity}x {item.variant.product.name}
-                  </span>
-                  <span className="shrink-0 font-medium text-neutral-900">
-                    ₹{(Number(item.variant.price) * item.quantity).toFixed(2)}
-                  </span>
-                </div>
-              ))}
+              {cart.items.map(
+                (item: {
+                  id: string;
+                  quantity: number;
+                  variant: { price: string | number; product: { name: string } };
+                }) => (
+                  <div key={item.id} className="flex justify-between gap-2 text-sm">
+                    <span className="text-neutral-600">
+                      {item.quantity}x {item.variant.product.name}
+                    </span>
+                    <span className="shrink-0 font-medium text-neutral-900">
+                      ₹{(Number(item.variant.price) * item.quantity).toFixed(2)}
+                    </span>
+                  </div>
+                )
+              )}
             </div>
 
             <dl className="space-y-3 border-t border-neutral-200 pt-4 text-sm text-neutral-600">

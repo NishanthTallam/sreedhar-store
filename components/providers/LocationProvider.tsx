@@ -36,7 +36,7 @@ interface LocationContextValue {
   isModalOpen: boolean;
   openModal: () => void;
   closeModal: () => void;
-  setLocation: (loc: SelectedLocation | null) => void;
+  setLocation: (loc: SelectedLocation | null, quoteOverride?: DeliveryQuote) => void;
   setFulfillmentType: (mode: "DELIVERY" | "PICKUP") => void;
   clearGpsError: () => void;
   detectGpsLocation: () => Promise<SelectedLocation | null>;
@@ -94,6 +94,7 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const checkSeqRef = useRef(0);
+  const skipNextCheckRef = useRef(false);
 
   const cartSubtotal =
     cartData?.items?.reduce(
@@ -154,7 +155,11 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const setLocation = useCallback((loc: SelectedLocation | null) => {
+  const setLocation = useCallback((loc: SelectedLocation | null, quoteOverride?: DeliveryQuote) => {
+    if (quoteOverride !== undefined) {
+      skipNextCheckRef.current = true;
+      setQuote(quoteOverride);
+    }
     setLocationState(loc);
     setGpsError(null);
     try {
@@ -229,6 +234,10 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
   // Revalidate whenever location, fulfillment mode, or cart subtotal changes
   useEffect(() => {
     if (!hydrated) return;
+    if (skipNextCheckRef.current) {
+      skipNextCheckRef.current = false;
+      return;
+    }
     if (fulfillmentType === "DELIVERY" && !location) return;
 
     const seq = ++checkSeqRef.current;
