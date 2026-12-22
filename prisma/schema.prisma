@@ -83,6 +83,7 @@ model User {
   name              String
   email             String    @unique
   emailVerified     Boolean   @default(false)
+  image             String?
   phone             String?   @unique
   password          String?   // hashed, managed by Better Auth
   role              Role      @default(CUSTOMER)
@@ -117,14 +118,20 @@ model Session {
 }
 
 model Account {
-  id         String   @id @default(cuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  providerId String
-  accountId  String
-  password   String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id                    String    @id @default(cuid())
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  providerId            String
+  accountId             String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 }
 
 model Verification {

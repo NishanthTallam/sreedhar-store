@@ -5,6 +5,7 @@ import { signIn } from "@/lib/auth-client";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { EnvelopeIcon, LockClosedIcon, EyeIcon, EyeSlashIcon } from "@heroicons/react/24/outline";
+import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 
 function LoginForm() {
   const [email, setEmail] = useState("");
@@ -72,6 +73,21 @@ function LoginForm() {
           {error}
         </div>
       )}
+
+      <GoogleSignInButton
+        label="Continue with Google"
+        callbackURL="/"
+        onError={(msg) => setError(msg)}
+      />
+
+      <div className="relative my-6">
+        <div className="absolute inset-0 flex items-center" aria-hidden="true">
+          <div className="w-full border-t border-neutral-200" />
+        </div>
+        <div className="relative flex justify-center text-xs uppercase tracking-wider">
+          <span className="bg-white px-3 text-neutral-400 font-medium">or sign in with email</span>
+        </div>
+      </div>
 
       <form className="space-y-5" onSubmit={handleLogin}>
         <div>

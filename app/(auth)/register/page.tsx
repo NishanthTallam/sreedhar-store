@@ -5,6 +5,7 @@ import { signUp } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { EnvelopeIcon, LockClosedIcon, UserIcon, EyeIcon, EyeSlashIcon, CheckCircleIcon } from "@heroicons/react/24/outline";
+import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 
 export default function RegisterPage() {
   const [name, setName] = useState("");
@@ -75,12 +76,29 @@ export default function RegisterPage() {
           </Link>
         </div>
       ) : (
-        <form className="space-y-5" onSubmit={handleRegister}>
+        <>
           {error && (
-            <div className="bg-red-50 text-red-600 p-4 rounded-lg text-sm border border-red-100">
+            <div className="mb-5 bg-red-50 text-red-600 p-4 rounded-lg text-sm border border-red-100">
               {error}
             </div>
           )}
+
+          <GoogleSignInButton
+            label="Sign up with Google"
+            callbackURL="/"
+            onError={(msg) => setError(msg)}
+          />
+
+          <div className="relative my-6">
+            <div className="absolute inset-0 flex items-center" aria-hidden="true">
+              <div className="w-full border-t border-neutral-200" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase tracking-wider">
+              <span className="bg-white px-3 text-neutral-400 font-medium">or sign up with email</span>
+            </div>
+          </div>
+
+          <form className="space-y-5" onSubmit={handleRegister}>
 
           <div>
             <label htmlFor="register-name" className="block text-sm font-medium text-neutral-700 mb-1.5">Full name</label>
@@ -175,7 +193,8 @@ export default function RegisterPage() {
               "Sign up"
             )}
           </button>
-        </form>
+          </form>
+        </>
       )}
     </div>
   );
