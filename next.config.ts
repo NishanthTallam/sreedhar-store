@@ -1,9 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Image optimization for Vercel Blob Storage
+  // Image optimization for Vercel Blob & external category/product hosts
   images: {
     unoptimized: process.env.NODE_ENV === "development",
+    minimumCacheTTL: 60 * 60 * 24, // 24 hours
     remotePatterns: [
       {
         protocol: "https",
@@ -24,12 +25,57 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "m.media-amazon.com",
         pathname: "/**",
-      }
+      },
     ],
     formats: ["image/avif", "image/webp"],
   },
 
-  // Optimize large package imports for faster cold starts
+  async headers() {
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "no-cache, no-store, must-revalidate",
+          },
+          {
+            key: "Service-Worker-Allowed",
+            value: "/",
+          },
+        ],
+      },
+      {
+        source: "/manifest.webmanifest",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=3600, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
+        source: "/icons/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+      {
+        source: "/sreedhar-logo-color.png",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+    ];
+  },
+
+  // Optimize large package imports for faster cold starts & smaller bundles
   experimental: {
     optimizePackageImports: [
       "lucide-react",
@@ -45,8 +91,8 @@ const nextConfig: NextConfig = {
     keepAlive: true,
   },
 
-  // Compression handled by Vercel CDN, but ensure static assets are cached
   poweredByHeader: false,
+  compress: true,
 };
 
 export default nextConfig;

@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/rbac";
 import { writeAuditLog } from "@/lib/audit";
 import { sendOrderStatusEmail, sendOrderCancelled } from "@/lib/mailer";
 import { pusherServer } from "@/lib/pusher";
+import { sendPushToUser } from "@/lib/push";
 import { z } from "zod";
 
 const statusUpdateSchema = z.object({
@@ -147,6 +148,15 @@ export async function POST(
     } catch (e) {
       console.error("[Pusher Error]", e);
     }
+
+    // Fire & forget Web Push notification to customer
+    const statusLabel = newStatus.replace(/_/g, " ");
+    void sendPushToUser(order.userId, {
+      title: `Order ${statusLabel}`,
+      body: `Your order #${order.orderNumber} status is now ${statusLabel}.`,
+      url: `/account/orders/${order.id}`,
+      tag: `order-${order.orderNumber}`,
+    }).catch((err) => console.error("[PUSH_ORDER_STATUS]", err));
 
     // Fire & forget email – send a dedicated cancellation email when cancelled,
     // otherwise send the generic order-status update email.

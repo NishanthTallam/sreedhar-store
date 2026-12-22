@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireAuth } from "@/lib/rbac";
+import { sendPushToUsers } from "@/lib/push";
 import { NotificationCategory } from "@prisma/client";
 
 export async function GET(req: Request) {
@@ -67,6 +68,13 @@ export async function POST(req: Request) {
       await prisma.notification.createMany({
         data: dataToInsert,
       });
+
+      void sendPushToUsers(userIds, {
+        title: String(body.title),
+        body: String(body.body),
+        url: "/account/notifications",
+        tag: `broadcast-${String(body.category).toLowerCase()}`,
+      }).catch((err) => console.error("[PUSH_BROADCAST]", err));
     }
 
     return NextResponse.json({ success: true, message: `Sent to ${dataToInsert.length} users` }, { status: 201 });

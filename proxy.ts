@@ -2,26 +2,41 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
+const PROTECTED_PREFIXES = ["/admin", "/account", "/checkout"];
+const AUTH_PREFIXES = ["/login", "/register", "/forgot-password"];
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  const origin = process.env.NODE_ENV === "development" ? "http://localhost:3000" : request.nextUrl.origin;
+  const needsAuthCheck =
+    PROTECTED_PREFIXES.some((p) => pathname.startsWith(p)) ||
+    AUTH_PREFIXES.some((p) => pathname.startsWith(p));
+
+  // Performance: skip the internal session fetch completely for public & API routes
+  // (API routes perform their own authoritative auth/RBAC checks).
+  if (!needsAuthCheck) {
+    return NextResponse.next();
+  }
+
+  const origin =
+    process.env.NODE_ENV === "development"
+      ? "http://localhost:3000"
+      : request.nextUrl.origin;
   const betterAuthSessionUrl = new URL("/api/auth/get-session", origin);
-  
-  // Note: For Edge middleware, it's often tricky to query DB directly or use the auth object.
-  // The recommended approach in Better Auth is to fetch the session API endpoint, passing headers.
+
   let session = null;
   try {
     const res = await fetch(betterAuthSessionUrl, {
       headers: {
         cookie: request.headers.get("cookie") || "",
       },
+      cache: "no-store",
     });
     if (res.ok) {
       session = await res.json();
     }
-  } catch (e) {
-    // If fetching fails, treat as unauthenticated
+  } catch {
+    // Treat as unauthenticated on lookup failure
   }
 
   const isAuth = !!session?.user;
@@ -33,7 +48,6 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
     if (role !== "ADMIN") {
-      // If logged in but not admin, maybe redirect to account or home
       return NextResponse.redirect(new URL("/account", request.url));
     }
   }
@@ -45,8 +59,8 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // Protect auth routes from already logged-in users
-  if (pathname.startsWith("/login") || pathname.startsWith("/register") || pathname.startsWith("/forgot-password")) {
+  // Redirect authenticated users away from auth screens
+  if (AUTH_PREFIXES.some((p) => pathname.startsWith(p))) {
     if (isAuth) {
       if (role === "ADMIN") {
         return NextResponse.redirect(new URL("/admin", request.url));
@@ -58,16 +72,11 @@ export async function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-// Config to specify which paths the middleware runs on
 export const config = {
   matcher: [
     /*
-     * Match all request paths except for the ones starting with:
-     * - api/auth (handled by better-auth internally)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
+     * Only run middleware on dynamic app routes — skip static assets, PWA files, and API routes.
      */
-    "/((?!api/auth|_next/static|_next/image|favicon.ico).*)",
+    "/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icons|icon.png|apple-icon.png|offline|.*\\.(?:png|jpg|jpeg|svg|webp|gif|ico|css|js|map)$).*)",
   ],
 };

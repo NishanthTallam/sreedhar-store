@@ -1,8 +1,10 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from "react";
+import React, { createContext, useContext, ReactNode, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth-client";
 import { usePusher } from "@/hooks/usePusher";
+import { useStore } from "@/store/useStore";
 
 interface WishlistContextType {
   wishlistCount: number;
@@ -15,47 +17,29 @@ const WishlistContext = createContext<WishlistContextType | undefined>(undefined
 
 export function WishlistProvider({ children }: { children: ReactNode }) {
   const { data: session } = useSession();
-  const [wishlistData, setWishlistData] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const wishlistData = useStore((s) => s.wishlistData);
 
   const refreshWishlist = useCallback(async () => {
-    if (!session) {
-      setWishlistData([]);
-      setIsLoading(false);
-      return;
-    }
-    try {
-      const res = await fetch("/api/wishlist");
-      if (res.ok) {
-        const json = await res.json();
-        setWishlistData(json.data || []);
-      } else {
-        setWishlistData([]);
-      }
-    } catch (err) {
-      console.error("Failed to fetch wishlist", err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [session]);
+    if (!session?.user) return;
+    await queryClient.invalidateQueries({ queryKey: ["wishlist"] });
+  }, [queryClient, session?.user]);
 
-  useEffect(() => {
-    refreshWishlist();
-  }, [refreshWishlist]);
-
-  // Real-time synchronization
+  // Real-time synchronization via React Query (avoids duplicate mount fetches)
   usePusher(
     session ? `private-user-${session.user.id}` : "",
     "wishlist_updated",
     () => {
-      refreshWishlist();
+      queryClient.invalidateQueries({ queryKey: ["wishlist"] });
     }
   );
 
   const wishlistCount = wishlistData?.length || 0;
 
   return (
-    <WishlistContext.Provider value={{ wishlistCount, wishlistData, refreshWishlist, isLoading }}>
+    <WishlistContext.Provider
+      value={{ wishlistCount, wishlistData, refreshWishlist, isLoading: false }}
+    >
       {children}
     </WishlistContext.Provider>
   );

@@ -6,6 +6,7 @@ import { calculateDiscount } from "@/lib/coupons";
 import { sendMail } from "@/lib/mailer";
 import { generateOrderConfirmationEmail } from "@/emails/order-confirmation";
 import { pusherServer } from "@/lib/pusher";
+import { sendPushToAdmins, sendPushToUser } from "@/lib/push";
 import { evaluateDeliveryEligibility, geocodeAddressOnServer } from "@/lib/maps";
 
 export async function POST(req: Request) {
@@ -251,6 +252,26 @@ export async function POST(req: Request) {
     } catch (e) {
       console.error("[Pusher Order Post Error]", e);
     }
+
+    // 9. Send Web Push Notifications (non-blocking)
+    const fulfillmentLabel = fulfillmentType === "PICKUP" ? "Store Pickup" : "Home Delivery";
+    void Promise.allSettled([
+      sendPushToUser(session.user.id, {
+        title: "Order Placed Successfully",
+        body:
+          fulfillmentType === "PICKUP"
+            ? `Your store pickup order ${order.orderNumber} (₹${Number(order.totalAmount).toFixed(0)}) has been placed.`
+            : `Your order ${order.orderNumber} (₹${Number(order.totalAmount).toFixed(0)}) has been placed.`,
+        url: `/account/orders/${order.id}`,
+        tag: `order-${order.orderNumber}`,
+      }),
+      sendPushToAdmins({
+        title: `New Order: ${order.orderNumber}`,
+        body: `${order.user.name || "Customer"} · ₹${Number(order.totalAmount).toFixed(0)} · ${fulfillmentLabel}`,
+        url: `/admin/orders/${order.id}`,
+        tag: `admin-new-order-${order.orderNumber}`,
+      }),
+    ]).catch((err) => console.error("[PUSH_ORDER_POST]", err));
 
     return NextResponse.json(
       {

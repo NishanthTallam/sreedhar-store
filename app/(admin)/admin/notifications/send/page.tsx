@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { NotificationCategory } from "@prisma/client";
+import { PushNotificationToggle } from "@/components/notifications/PushNotificationToggle";
 
 export default function SendNotificationPage() {
   const [formData, setFormData] = useState({
@@ -40,10 +42,24 @@ export default function SendNotificationPage() {
 
   return (
     <div className="max-w-3xl space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-neutral-900">Broadcast Notification</h1>
-        <p className="text-sm text-neutral-500 mt-1">Send a notification to all customers.</p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-bold text-neutral-900">Broadcast Notification</h1>
+          <p className="text-sm text-neutral-500 mt-1">Send a notification to all customers.</p>
+        </div>
+        <Link
+          href="/admin/notifications"
+          className="text-sm font-medium text-brand-600 hover:text-brand-700"
+        >
+          View Admin Alerts &rarr;
+        </Link>
       </div>
+
+      <PushNotificationToggle
+        title="New Order Push Alerts"
+        description="Get instant notifications on this device whenever a customer places a new order."
+        enableLabel="Enable Order Alerts"
+      />
 
       {message && (
         <div className={`p-4 rounded-lg text-sm font-medium ${message.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>

@@ -1,8 +1,10 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from "react";
+import React, { createContext, useContext, ReactNode, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth-client";
 import { usePusher } from "@/hooks/usePusher";
+import { useStore } from "@/store/useStore";
 
 interface CartContextType {
   cartCount: number;
@@ -15,47 +17,27 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const { data: session } = useSession();
-  const [cartData, setCartData] = useState<any>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const cartData = useStore((s) => s.cartData);
 
   const refreshCart = useCallback(async () => {
-    if (!session) {
-      setCartData(null);
-      setIsLoading(false);
-      return;
-    }
-    try {
-      const res = await fetch("/api/cart");
-      if (res.ok) {
-        const json = await res.json();
-        setCartData(json.data);
-      } else {
-        setCartData(null);
-      }
-    } catch (err) {
-      console.error("Failed to fetch cart", err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [session]);
+    if (!session?.user) return;
+    await queryClient.invalidateQueries({ queryKey: ["cart"] });
+  }, [queryClient, session?.user]);
 
-  useEffect(() => {
-    refreshCart();
-  }, [refreshCart]);
-
-  // Real-time synchronization
+  // Real-time synchronization via React Query (avoids duplicate mount fetches)
   usePusher(
     session ? `private-user-${session.user.id}` : "",
     "cart_updated",
     () => {
-      refreshCart();
+      queryClient.invalidateQueries({ queryKey: ["cart"] });
     }
   );
 
   const cartCount = cartData?.items?.length || 0;
 
   return (
-    <CartContext.Provider value={{ cartCount, cartData, refreshCart, isLoading }}>
+    <CartContext.Provider value={{ cartCount, cartData, refreshCart, isLoading: false }}>
       {children}
     </CartContext.Provider>
   );

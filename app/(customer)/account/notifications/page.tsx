@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/rbac";
 import { NotificationList } from "@/components/notifications/NotificationList";
+import { PushNotificationToggle } from "@/components/notifications/PushNotificationToggle";
 import { MarkAllReadButton } from "./MarkAllReadButton";
 
 export default async function NotificationsPage() {
@@ -25,6 +26,12 @@ export default async function NotificationsPage() {
         </div>
         <MarkAllReadButton />
       </div>
+
+      <PushNotificationToggle
+        title="Order & Offer Push Alerts"
+        description="Get instant notifications for order updates, delivery status, and offers on this device."
+        enableLabel="Enable Push Alerts"
+      />
 
       <div className="flex flex-wrap items-center gap-2 pb-4 border-b border-neutral-200">
         <span className="px-3 py-1.5 rounded-full text-sm font-medium bg-neutral-900 text-white">

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 
@@ -7,6 +7,13 @@ const inter = Inter({
   subsets: ["latin"],
   display: "swap",
 });
+
+export const viewport: Viewport = {
+  themeColor: "#16a34a",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
   title: {
@@ -23,6 +30,14 @@ export const metadata: Metadata = {
     "online store",
     "cash on delivery",
   ],
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Sreedhar Store",
+  },
+  formatDetection: {
+    telephone: false,
+  },
 };
 
 import { BottomTabBar } from "@/components/layout/BottomTabBar";
@@ -34,6 +49,8 @@ import { NotificationProvider } from "@/components/providers/NotificationProvide
 import { WishlistProvider } from "@/components/providers/WishlistProvider";
 import { LocationProvider } from "@/components/providers/LocationProvider";
 import { LocationModal } from "@/components/location/LocationModal";
+import { PwaRegister } from "@/components/pwa/PwaRegister";
+import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 
 export default function RootLayout({
   children,
@@ -50,7 +67,9 @@ export default function RootLayout({
                 <LocationProvider>
                   {children}
                   <BottomTabBar />
+                  <InstallPrompt />
                   <LocationModal />
+                  <PwaRegister />
                   <Toaster />
                 </LocationProvider>
               </CartProvider>
