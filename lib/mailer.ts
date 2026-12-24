@@ -14,7 +14,6 @@ const transporter = nodemailer.createTransport({
     pass: process.env.SMTP_PASS,
   },
   requireTLS: true,
-  tls: { rejectUnauthorized: false },
 });
 
 interface SendMailOptions {
@@ -38,7 +37,6 @@ const STORE_URL = "https://sreedhar-store.vercel.app";
 const STORE_LOGO_URL = `${STORE_URL}/Sreedhar-store.svg`;
 
 const BRAND_GREEN = "#16A34A";
-const BRAND_DARK = "#15803D";
 const BRAND_DEEP = "#166534";
 const BRAND_LIGHT = "#F0FDF4";
 

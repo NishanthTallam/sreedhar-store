@@ -75,13 +75,16 @@ export default function ForgotPasswordPage() {
           )}
 
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-1.5">Email address</label>
+            <label htmlFor="forgot-email" className="block text-sm font-medium text-neutral-700 mb-1.5">Email address</label>
             <div className="relative">
               <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
                 <EnvelopeIcon className="h-5 w-5 text-neutral-400" />
               </div>
               <input
+                id="forgot-email"
+                name="email"
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}

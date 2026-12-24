@@ -160,11 +160,15 @@ function ProductCardInner({
         {/* Fixed-height Price row */}
         <div className="mt-1.5 flex h-6 items-baseline gap-x-1.5 overflow-hidden whitespace-nowrap">
           <span className="text-[15px] font-bold leading-none text-neutral-900 sm:text-[16px]">
-            ₹{startingPrice.toLocaleString("en-IN")}
+            ₹{Number.isInteger(startingPrice)
+              ? startingPrice.toLocaleString("en-IN")
+              : startingPrice.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
           {hasDiscount && (
             <span className="text-[11px] font-medium leading-none text-neutral-400 line-through sm:text-[12px]">
-              ₹{mrp.toLocaleString("en-IN")}
+              ₹{Number.isInteger(mrp)
+                ? mrp.toLocaleString("en-IN")
+                : mrp.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
           )}
         </div>

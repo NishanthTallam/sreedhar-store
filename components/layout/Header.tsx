@@ -261,7 +261,7 @@ export function Header() {
                 setShowSuggestions(true);
               }}
               onFocus={() => setShowSuggestions(true)}
-              placeholder="Search for groceries, fresh food, household..." 
+              placeholder="Search groceries & essentials..." 
               className="w-full pl-9 bg-neutral-50 border-transparent focus:border-brand-500 focus:bg-white"
             />
             

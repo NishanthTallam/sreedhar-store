@@ -63,7 +63,7 @@ async function fetchDeliveryConfigOnce(force = false): Promise<PublicDeliveryCon
   if (!force && inflightConfigPromise) {
     return inflightConfigPromise;
   }
-  inflightConfigPromise = fetch("/api/delivery/config")
+  inflightConfigPromise = fetch(force ? `/api/delivery/config?t=${Date.now()}` : "/api/delivery/config", force ? { cache: "no-store" } : undefined)
     .then((res) => (res.ok ? res.json() : null))
     .then((json) => {
       if (json?.success && json.data) {

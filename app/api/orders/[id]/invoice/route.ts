@@ -3,6 +3,15 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/rbac";
 import { format } from "date-fns";
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> }
@@ -48,7 +57,7 @@ export async function GET(
       <html lang="en">
       <head>
         <meta charset="UTF-8">
-        <title>Invoice - ${order.orderNumber}</title>
+        <title>Invoice - ${escapeHtml(order.orderNumber)}</title>
         <style>
           body { font-family: system-ui, -apple-system, sans-serif; color: #333; margin: 0; padding: 40px; }
           .invoice-container { max-width: 800px; margin: 0 auto; }
@@ -81,36 +90,36 @@ export async function GET(
         <div class="invoice-container">
           <div class="header">
             <div class="store-info">
-              <h1>${storeName}</h1>
-              <p>${storeAddress}</p>
-              <p>Email: ${storeEmail}</p>
-              <p>Phone: ${storePhone}</p>
+              <h1>${escapeHtml(storeName)}</h1>
+              <p>${escapeHtml(storeAddress)}</p>
+              <p>Email: ${escapeHtml(storeEmail)}</p>
+              <p>Phone: ${escapeHtml(storePhone)}</p>
             </div>
             <div class="invoice-details">
               <h2>INVOICE</h2>
-              <p><strong>Order #:</strong> ${order.orderNumber}</p>
-              <p><strong>Date:</strong> ${format(new Date(order.createdAt), "MMM d, yyyy")}</p>
-              <p><strong>Status:</strong> ${order.status}</p>
+              <p><strong>Order #:</strong> ${escapeHtml(order.orderNumber)}</p>
+              <p><strong>Date:</strong> ${escapeHtml(format(new Date(order.createdAt), "MMM d, yyyy"))}</p>
+              <p><strong>Status:</strong> ${escapeHtml(order.status)}</p>
             </div>
           </div>
           
           <div class="billing-info">
             <div class="billing-box">
               <h3>Billed To</h3>
-              <p><strong>${order.user.name}</strong></p>
-              <p>${order.user.email}</p>
+              <p><strong>${escapeHtml(order.user.name)}</strong></p>
+              <p>${escapeHtml(order.user.email)}</p>
             </div>
             <div class="billing-box">
               <h3>${order.fulfillmentType === "PICKUP" ? "Store Pickup" : "Shipped To"}</h3>
               ${order.address ? `
-                <p><strong>${order.address.fullName}</strong></p>
-                <p>${order.address.houseNo}, ${order.address.street}</p>
-                ${order.address.landmark ? `<p>${order.address.landmark}</p>` : ''}
-                <p>${order.address.city}, ${order.address.state} ${order.address.pincode}</p>
-                <p>Phone: ${order.address.mobile}</p>
+                <p><strong>${escapeHtml(order.address.fullName)}</strong></p>
+                <p>${escapeHtml(order.address.houseNo)}, ${escapeHtml(order.address.street)}</p>
+                ${order.address.landmark ? `<p>${escapeHtml(order.address.landmark)}</p>` : ''}
+                <p>${escapeHtml(order.address.city)}, ${escapeHtml(order.address.state)} ${escapeHtml(order.address.pincode)}</p>
+                <p>Phone: ${escapeHtml(order.address.mobile)}</p>
               ` : `
-                <p><strong>${order.user.name}</strong></p>
-                <p>Store Pickup at ${storeAddress}</p>
+                <p><strong>${escapeHtml(order.user.name)}</strong></p>
+                <p>Store Pickup at ${escapeHtml(storeAddress)}</p>
               `}
             </div>
           </div>
@@ -129,12 +138,12 @@ export async function GET(
               ${order.items.map(item => `
                 <tr>
                   <td>
-                    <strong>${item.variant.product.name}</strong>
+                    <strong>${escapeHtml(item.variant.product.name)}</strong>
                   </td>
-                  <td>${item.variant.label}</td>
-                  <td>${item.quantity}</td>
-                  <td style="text-align: right">₹${item.priceAtOrder.toString()}</td>
-                  <td style="text-align: right">₹${(Number(item.priceAtOrder) * item.quantity).toFixed(2)}</td>
+                  <td>${escapeHtml(item.variant.label)}</td>
+                  <td>${escapeHtml(item.quantity)}</td>
+                  <td style="text-align: right">₹${escapeHtml(Number(item.priceAtOrder).toFixed(2))}</td>
+                  <td style="text-align: right">₹${escapeHtml((Number(item.priceAtOrder) * item.quantity).toFixed(2))}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -143,24 +152,24 @@ export async function GET(
           <div class="totals">
             <div class="total-row">
               <span>Subtotal:</span>
-              <span>₹${order.subtotal.toString()}</span>
+              <span>₹${escapeHtml(Number(order.subtotal).toFixed(2))}</span>
             </div>
             ${order.discountAmount && Number(order.discountAmount) > 0 ? `
             <div class="total-row" style="color: #16a34a;">
               <span>Discount:</span>
-              <span>-₹${order.discountAmount.toString()}</span>
+              <span>-₹${escapeHtml(Number(order.discountAmount).toFixed(2))}</span>
             </div>` : ''}
             <div class="total-row">
               <span>Delivery Charge:</span>
-              <span>${Number(order.deliveryCharge) === 0 ? 'Free' : `₹${order.deliveryCharge.toString()}`}</span>
+              <span>${Number(order.deliveryCharge) === 0 ? 'Free' : `₹${escapeHtml(Number(order.deliveryCharge).toFixed(2))}`}</span>
             </div>
             <div class="total-row grand-total">
               <span>Total Amount:</span>
-              <span>₹${order.totalAmount.toString()}</span>
+              <span>₹${escapeHtml(Number(order.totalAmount).toFixed(2))}</span>
             </div>
             <div class="total-row">
               <span>Payment Method:</span>
-              <span>${order.paymentMethod}</span>
+              <span>${escapeHtml(order.paymentMethod)}</span>
             </div>
           </div>
 

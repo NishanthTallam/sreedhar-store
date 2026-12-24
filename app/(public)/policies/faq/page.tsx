@@ -21,27 +21,27 @@ export default function FAQPage() {
         
         <div className="space-y-6">
           <div>
-            <h3 className="text-lg font-semibold text-neutral-900 mb-2">Q. What are your delivery hours?</h3>
+            <h2 className="text-lg font-semibold text-neutral-900 mb-2">Q. What are your delivery hours?</h2>
             <p className="text-neutral-700 leading-relaxed">A. We deliver from 9:00 AM to 8:00 PM, Monday to Saturday. Sunday timings may vary.</p>
           </div>
           
           <div>
-            <h3 className="text-lg font-semibold text-neutral-900 mb-2">Q. How can I pay for my order?</h3>
+            <h2 className="text-lg font-semibold text-neutral-900 mb-2">Q. How can I pay for my order?</h2>
             <p className="text-neutral-700 leading-relaxed">A. We currently accept Cash on Delivery (COD). We are actively working on integrating online payment gateways like UPI, Credit/Debit cards, and Net Banking.</p>
           </div>
           
           <div>
-            <h3 className="text-lg font-semibold text-neutral-900 mb-2">Q. Do you charge for delivery?</h3>
+            <h2 className="text-lg font-semibold text-neutral-900 mb-2">Q. Do you charge for delivery?</h2>
             <p className="text-neutral-700 leading-relaxed">A. We offer free delivery on all orders above ₹500. Orders below ₹500 incur a standard flat rate delivery charge of ₹50.</p>
           </div>
           
           <div>
-            <h3 className="text-lg font-semibold text-neutral-900 mb-2">Q. How do I return an item?</h3>
-            <p className="text-neutral-700 leading-relaxed">A. You can request a return from the "My Orders" section in your account within 3 days of delivery. Please review our Return Policy for eligible items.</p>
+            <h2 className="text-lg font-semibold text-neutral-900 mb-2">Q. How do I return an item?</h2>
+            <p className="text-neutral-700 leading-relaxed">A. You can request a return from the &ldquo;My Orders&rdquo; section in your account within 3 days of delivery. Please review our Return Policy for eligible items.</p>
           </div>
           
           <div>
-            <h3 className="text-lg font-semibold text-neutral-900 mb-2">Q. Where is your physical store located?</h3>
+            <h2 className="text-lg font-semibold text-neutral-900 mb-2">Q. Where is your physical store located?</h2>
             <p className="text-neutral-700 leading-relaxed">A. We are located in Bukkapatnam, Puttaparthi, Andhra Pradesh. We serve the local community through both our physical store and this online platform.</p>
           </div>
         </div>

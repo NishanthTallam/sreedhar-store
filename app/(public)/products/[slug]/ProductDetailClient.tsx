@@ -82,30 +82,24 @@ export default function ProductDetailClient({ product }: { product: ProductWithR
           const mrpNum = selectedVariant.mrpPrice !== null && selectedVariant.mrpPrice !== undefined
             ? Number(selectedVariant.mrpPrice)
             : 0;
-          const discountNum = selectedVariant.discount !== null && selectedVariant.discount !== undefined
-            ? Number(selectedVariant.discount)
-            : 0;
           const hasMrpDiscount = mrpNum > priceNum && priceNum > 0;
-          const displayDiscount =
-            discountNum > 0
-              ? Math.round(discountNum)
-              : hasMrpDiscount
-                ? Math.round(((mrpNum - priceNum) / mrpNum) * 100)
-                : 0;
+          const displayDiscount = hasMrpDiscount
+            ? Math.round(((mrpNum - priceNum) / mrpNum) * 100)
+            : 0;
 
           return (
             <div className="mb-8">
               <div className="flex items-center gap-3 mb-8">
                 <span className="text-5xl font-bold tracking-tight text-neutral-900">
-                  ₹{priceNum.toLocaleString("en-IN")}
+                  ₹{Number.isInteger(priceNum) ? priceNum.toLocaleString("en-IN") : priceNum.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
                 {hasMrpDiscount && (
                   <div className="flex flex-col pb-1">
                     <span className="text-lg text-neutral-500 line-through decoration-1">
-                      ₹{mrpNum.toLocaleString("en-IN")}
+                      ₹{Number.isInteger(mrpNum) ? mrpNum.toLocaleString("en-IN") : mrpNum.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                     {displayDiscount > 0 && (
-                      <span className="inline-block rounded bg-[#c82020] px-1.5 py-0.5 text-[11px] font-bold text-white tracking-wider w-fit">
+                      <span className="inline-block rounded bg-brand-600 px-1.5 py-0.5 text-[11px] font-bold text-white tracking-wider w-fit">
                         {displayDiscount}% OFF
                       </span>
                     )}

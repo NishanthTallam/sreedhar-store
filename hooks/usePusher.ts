@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import Pusher from "pusher-js";
 
 let pusherClient: Pusher | null = null;
+const channelRefCounts = new Map<string, number>();
 
 export function getPusherClient() {
   if (!pusherClient) {
@@ -18,17 +19,37 @@ export function getPusherClient() {
 export function usePusher(
   channelName: string,
   eventName: string,
-  callback: (data: any) => void
+  callback: (data: unknown) => void
 ) {
+  const callbackRef = useRef(callback);
+
   useEffect(() => {
+    callbackRef.current = callback;
+  }, [callback]);
+
+  useEffect(() => {
+    if (!channelName || !eventName) return;
+
     const pusher = getPusherClient();
-    const channel = pusher.subscribe(channelName);
-    
-    channel.bind(eventName, callback);
+    const count = channelRefCounts.get(channelName) ?? 0;
+    const channel = count === 0 ? pusher.subscribe(channelName) : pusher.channel(channelName) ?? pusher.subscribe(channelName);
+    channelRefCounts.set(channelName, count + 1);
+
+    const handler = (data: unknown) => {
+      callbackRef.current(data);
+    };
+
+    channel.bind(eventName, handler);
 
     return () => {
-      channel.unbind(eventName, callback);
-      pusher.unsubscribe(channelName);
+      channel.unbind(eventName, handler);
+      const nextCount = (channelRefCounts.get(channelName) ?? 1) - 1;
+      if (nextCount <= 0) {
+        channelRefCounts.delete(channelName);
+        pusher.unsubscribe(channelName);
+      } else {
+        channelRefCounts.set(channelName, nextCount);
+      }
     };
-  }, [channelName, eventName, callback]);
+  }, [channelName, eventName]);
 }

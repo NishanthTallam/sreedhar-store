@@ -63,29 +63,23 @@ export function VariantSelector({
                 const mrpNum = variant.mrpPrice !== null && variant.mrpPrice !== undefined
                   ? Number(variant.mrpPrice)
                   : 0;
-                const discountNum = variant.discount !== null && variant.discount !== undefined
-                  ? Number(variant.discount)
-                  : 0;
                 const hasMrpDiscount = mrpNum > priceNum && priceNum > 0;
-                const displayDiscount =
-                  discountNum > 0
-                    ? Math.round(discountNum)
-                    : hasMrpDiscount
-                      ? Math.round(((mrpNum - priceNum) / mrpNum) * 100)
-                      : 0;
+                const displayDiscount = hasMrpDiscount
+                  ? Math.round(((mrpNum - priceNum) / mrpNum) * 100)
+                  : 0;
 
                 return (
                   <>
                     <span className="text-sm font-bold text-neutral-900">
-                      ₹{priceNum.toLocaleString("en-IN")}
+                      ₹{Number.isInteger(priceNum) ? priceNum.toLocaleString("en-IN") : priceNum.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                     {hasMrpDiscount && (
                       <span className="text-sm text-neutral-500 line-through">
-                        ₹{mrpNum.toLocaleString("en-IN")}
+                        ₹{Number.isInteger(mrpNum) ? mrpNum.toLocaleString("en-IN") : mrpNum.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     )}
                     {displayDiscount > 0 && (
-                      <span className="rounded bg-[#c82020] px-1.5 py-0.5 text-[10px] font-bold text-white tracking-wider">
+                      <span className="rounded bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold text-white tracking-wider">
                         {displayDiscount}% OFF
                       </span>
                     )}

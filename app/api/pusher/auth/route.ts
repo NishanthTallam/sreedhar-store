@@ -41,6 +41,8 @@ export async function POST(req: Request) {
       if (role !== "DELIVERY_BOY" && role !== "ADMIN") {
         return new NextResponse("Forbidden", { status: 403 });
       }
+    } else {
+      return new NextResponse("Forbidden", { status: 403 });
     }
 
     const authResponse = pusherServer.authorizeChannel(socketId, channelName);

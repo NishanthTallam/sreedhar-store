@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/rbac";
-import { subDays, startOfDay, endOfDay, format } from "date-fns";
+import { getSessionUser } from "@/lib/rbac";
+import { subDays, startOfDay, format } from "date-fns";
 
 export async function GET() {
   try {
-    await requireAdmin();
+    const session = await getSessionUser();
+    if (!session?.user) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+    if ((session.user as Record<string, unknown>).role !== "ADMIN") {
+      return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
+    }
 
     // 1. KPI Data
     const [totalOrders, pendingOrders, activeCustomers] = await Promise.all([

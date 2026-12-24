@@ -52,7 +52,7 @@ export default function HelpPage() {
               <div>
                 <h4 className="font-medium text-neutral-900">Phone & WhatsApp</h4>
                 <p className="text-neutral-600 text-sm mt-1">+91 7989102722</p>
-                <p className="text-neutral-400 text-xs mt-0.5">Mon-Sat, 9AM to 6PM</p>
+                <p className="text-neutral-400 text-xs mt-0.5">Mon-Sat, 9:00 AM to 8:00 PM</p>
               </div>
             </div>
 
@@ -69,7 +69,7 @@ export default function HelpPage() {
               <div>
                 <h4 className="font-medium text-neutral-900">Store Location</h4>
                 <p className="text-neutral-600 text-sm mt-1">
-                  Sreedhar General Store<br />
+                  Sreedhar Store<br />
                   Main Road, Bukkapatnam – 515144<br />
                   Sri Sathya Sai Dist, Andhra Pradesh
                 </p>

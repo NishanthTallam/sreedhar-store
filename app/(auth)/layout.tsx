@@ -1,5 +1,6 @@
 // app/(auth)/layout.tsx
 import Link from "next/link";
+import Image from "next/image";
 
 export default function AuthLayout({
   children,
@@ -15,9 +16,15 @@ export default function AuthLayout({
         <div className="absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-black/10 blur-3xl"></div>
         
         <div className="relative z-10">
-          <Link prefetch={false} href="/" className="flex items-center gap-2 mb-12">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-brand-600 font-bold text-lg">
-              S
+          <Link prefetch={false} href="/" className="flex items-center gap-3 mb-12">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white p-1.5 shadow-sm">
+              <Image
+                src="/sreedhar-logo-color.png"
+                alt="Sreedhar Store logo"
+                width={36}
+                height={36}
+                className="h-full w-full object-contain"
+              />
             </div>
             <span className="text-2xl font-bold tracking-tight text-white">
               Sreedhar Store
@@ -45,10 +52,14 @@ export default function AuthLayout({
       <div className="flex-1 flex flex-col items-center justify-center p-6 sm:p-12 relative">
         {/* Mobile Logo */}
         <div className="w-full max-w-md md:hidden flex justify-start mb-10 mt-4">
-          <Link prefetch={false} href="/" className="flex items-center gap-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white font-bold text-lg">
-              S
-            </div>
+          <Link prefetch={false} href="/" className="flex items-center gap-2.5">
+            <Image
+              src="/sreedhar-logo-color.png"
+              alt="Sreedhar Store logo"
+              width={40}
+              height={40}
+              className="h-10 w-10 object-contain"
+            />
             <span className="text-2xl font-bold text-neutral-900">
               Sreedhar Store
             </span>

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -8,6 +9,33 @@ import ProductDetailClient from "./ProductDetailClient";
 import { ProductRealtimeListener } from "@/components/realtime/ProductRealtimeListener";
 import { ProductCard } from "@/components/product/ProductCard";
 import { getDisplayVariantProps } from "@/lib/product-card";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const product = await prisma.product.findUnique({
+    where: { slug },
+    select: {
+      name: true,
+      description: true,
+      brand: { select: { name: true } },
+    },
+  });
+
+  if (!product) {
+    return { title: "Product Not Found" };
+  }
+
+  return {
+    title: product.name,
+    description:
+      product.description ||
+      `Buy ${product.name}${product.brand?.name ? ` by ${product.brand.name}` : ""} at Sreedhar Store.`,
+  };
+}
 
 export default async function ProductDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = await params;

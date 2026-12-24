@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { ProductCard } from "@/components/product/ProductCard";
+import { ProductsFilterSidebar } from "@/components/product/ProductsFilterSidebar";
 import { getDisplayVariantProps } from "@/lib/product-card";
-import Link from "next/link";
 
 export default async function ProductsPage({
   searchParams,
@@ -76,56 +76,14 @@ export default async function ProductsPage({
       </div>
 
       <div className="flex flex-col gap-6 md:flex-row">
-        {/* Filters Sidebar */}
-        <div className="w-full shrink-0 space-y-6 md:w-60">
-          <form action="/products" method="GET" className="space-y-6 rounded-xl border border-neutral-200 bg-white p-5 shadow-sm">
-            {q && <input type="hidden" name="q" value={q} />}
-            
-            <div>
-              <h3 className="font-semibold text-neutral-900 mb-3">Brand</h3>
-              <select 
-                name="brand" 
-                defaultValue={brandParam}
-                className="w-full rounded-md border border-neutral-300 py-2 px-3 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-              >
-                <option value="">All Brands</option>
-                {allBrands.map(b => (
-                  <option key={b.id} value={b.slug}>{b.name}</option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <h3 className="font-semibold text-neutral-900 mb-3">Price Range (₹)</h3>
-              <div className="flex items-center gap-2">
-                <input 
-                  type="number" 
-                  name="minPrice" 
-                  defaultValue={minPrice} 
-                  placeholder="Min" 
-                  min="0"
-                  className="w-full rounded-md border border-neutral-300 py-2 px-3 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500" 
-                />
-                <span className="text-neutral-500">-</span>
-                <input 
-                  type="number" 
-                  name="maxPrice" 
-                  defaultValue={maxPrice} 
-                  placeholder="Max" 
-                  min="0"
-                  className="w-full rounded-md border border-neutral-300 py-2 px-3 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500" 
-                />
-              </div>
-            </div>
-
-            <button type="submit" className="w-full rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 transition-colors">
-              Apply Filters
-            </button>
-            <Link prefetch={false} href="/products" className="block text-center w-full text-sm font-medium text-brand-600 hover:text-brand-700 mt-2">
-              Clear All
-            </Link>
-          </form>
-        </div>
+        {/* Filters Sidebar — collapsible on mobile, always visible on desktop */}
+        <ProductsFilterSidebar
+          q={q}
+          brandParam={brandParam}
+          minPrice={minPrice}
+          maxPrice={maxPrice}
+          allBrands={allBrands}
+        />
 
         {/* Product Grid */}
         <div className="min-w-0 flex-1">

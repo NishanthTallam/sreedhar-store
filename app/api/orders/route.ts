@@ -15,11 +15,23 @@ export async function POST(req: Request) {
     if (!session) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
+    if ((session.user as Record<string, unknown>).isBlocked === true) {
+      return NextResponse.json(
+        { success: false, error: "Your account is currently blocked from placing orders." },
+        { status: 403 }
+      );
+    }
 
     const body = await req.json();
     // Intentionally ignore any client-submitted deliveryCharge, deliveryDistanceKm, or totalAmount
     const addressId = typeof body.addressId === "string" && body.addressId.trim() ? body.addressId.trim() : null;
-    const paymentMethod = typeof body.paymentMethod === "string" ? body.paymentMethod : "COD";
+    const paymentMethod = body.paymentMethod === "COD" || !body.paymentMethod ? "COD" : null;
+    if (!paymentMethod) {
+      return NextResponse.json(
+        { success: false, error: "Unsupported payment method." },
+        { status: 400 }
+      );
+    }
     const fulfillmentType: "DELIVERY" | "PICKUP" =
       body.fulfillmentType === "PICKUP" ? "PICKUP" : "DELIVERY";
 
